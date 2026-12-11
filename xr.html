@@ -301,7 +301,13 @@ var CONTROLS={
  master:{x:293,y:807,r:58,label:'master switch',hint:'The red MASTER rockers, lower left of the panel.'},
  beacon:{x:529,y:838,r:44,label:'beacon toggle',hint:'The BCN toggle in the light-switch row: fuel pump, land, taxi, nav, beacon, strobe, pitot heat.'},
  nav:{x:485,y:838,r:44,label:'navigation lights toggle',hint:'The NAV toggle in the light-switch row, just left of beacon.'},
- breakers:{x:485,y:795,r:105,label:'circuit breaker row',hint:'The row of breakers above the light toggles. Select the row to confirm your inspection.'},
+ /* the breakers live on two panels: the black COM/NAV/AUDIO panel under
+    the gauges and the row above the light toggles. The disc alone only
+    covered the middle of the lower row, so clicking most of the upper
+    panel hit nothing at all — rects cover both panels in full. */
+ breakers:{x:485,y:795,r:105,rects:[[146,694,472,743],[330,762,642,818]],
+   label:'circuit breaker panel',
+   hint:'The breaker panels, lower left: the black COM, NAV and AUDIO panel under the gauges, and the row above the light toggles. Select either panel to confirm your inspection.'},
  fuel:{x:900,y:1240,r:70,label:'fuel selector',hint:'The white pointer lever on the floor plate between the seats. Look down. BOTH is up.'},
  key:{x:195,y:807,r:70,label:'ignition key',hint:'The magnetos key switch, far lower left.'},
  oiltemp:{x:271,y:522,r:58,label:'oil temperature gauge',hint:'The oil gauge on the left of the six-pack.'},
@@ -476,7 +482,30 @@ Object.keys(CONTROLS).forEach(function(id){
     new THREE.MeshBasicMaterial({color:0x53e08c,transparent:true,opacity:0,depthWrite:false}));
   var dp=panelPoint(c.x+c.r*0.72,c.y-c.r*0.72,0.02);
   dot.position.copy(dp.pos); dot.lookAt(dp.pos.clone().add(dp.normal)); scene.add(dot);
-  hotspots[id]={disc:disc,ring:ring,dot:dot,r:r,pos:pt.pos};
+  /* extra rectangular targets for controls spread over a whole panel
+     (the circuit breakers): same control id, outlined on hover/flash
+     so the whole panel reads as one selectable thing */
+  var extra=[];
+  (c.rects||[]).forEach(function(rc){
+    var w=(rc[2]-rc[0])/1800*PANEL_W, h=(rc[3]-rc[1])/1290*PANEL_H;
+    var rp=panelPoint((rc[0]+rc[2])/2,(rc[1]+rc[3])/2);
+    var plane=new THREE.Mesh(new THREE.PlaneGeometry(w,h),
+      new THREE.MeshBasicMaterial({color:0x35b6ff,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide}));
+    plane.position.copy(rp.pos);
+    plane.lookAt(rp.pos.clone().add(rp.normal));
+    plane.userData.control=id; scene.add(plane); rayTargets.push(plane);
+    var outlineMat=new THREE.MeshBasicMaterial({color:0x35b6ff,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide});
+    var outline=new THREE.Group(), t=0.006;
+    [[w+2*t,t,0,h/2+t/2],[w+2*t,t,0,-h/2-t/2],[t,h,w/2+t/2,0],[t,h,-w/2-t/2,0]]
+    .forEach(function(s){
+      var strip=new THREE.Mesh(new THREE.PlaneGeometry(s[0],s[1]),outlineMat);
+      strip.position.set(s[2],s[3],0); outline.add(strip);
+    });
+    outline.position.copy(rp.pos).addScaledVector(rp.normal,0.004);
+    outline.quaternion.copy(plane.quaternion); scene.add(outline);
+    extra.push({disc:plane,outlineMat:outlineMat});
+  });
+  hotspots[id]={disc:disc,ring:ring,dot:dot,r:r,pos:pt.pos,extra:extra};
   rayTargets.push(disc);
 });
 
@@ -1351,6 +1380,8 @@ function resetDots(){
   Object.keys(hotspots).forEach(function(id){
     if(hotspots[id].dot)hotspots[id].dot.material.opacity=0;
     hotspots[id].ring.material.opacity=0;
+    (hotspots[id].extra||[]).forEach(function(x){
+      x.disc.material.opacity=0; x.outlineMat.opacity=0;});
   });
 }
 function setModule(mod){
@@ -2175,6 +2206,10 @@ function frame(){
     var s=h.r*(f.pulse?1+0.13*Math.sin(f.t*5):1+0.35*k);
     h.ring.scale.setScalar(s);
     h.disc.material.opacity=f.pulse?0.10+0.08*Math.abs(Math.sin(f.t*5)):0.16*(1-k);
+    (h.extra||[]).forEach(function(x){
+      x.outlineMat.color.setHex(f.color);
+      x.outlineMat.opacity=h.ring.material.opacity;
+      x.disc.material.opacity=h.disc.material.opacity;});
     return true;
   });
   if(starterHold.active&&hotspots.key){
@@ -2192,7 +2227,12 @@ function frame(){
       h.ring.material.color.setHex(0x35b6ff);
       h.ring.material.opacity=0.85; h.ring.scale.setScalar(h.r);
       h.disc.material.opacity=0.10;
-    }else{h.ring.material.opacity=0;h.disc.material.opacity=0;}
+      (h.extra||[]).forEach(function(x){
+        x.outlineMat.color.setHex(0x35b6ff);
+        x.outlineMat.opacity=0.85; x.disc.material.opacity=0.10;});
+    }else{h.ring.material.opacity=0;h.disc.material.opacity=0;
+      (h.extra||[]).forEach(function(x){
+        x.outlineMat.opacity=0; x.disc.material.opacity=0;});}
   });
 
   renderer.render(scene,camera);
