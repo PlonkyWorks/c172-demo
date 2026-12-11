@@ -921,7 +921,7 @@ function guidedHaloShow(expected){
 function guidedHaloQueue(){guidedHaloClear();if(stage!=='flow'||document.body.classList.contains('recall-active'))return;const item=items[idx];if(!item||!item.control)return;guidedHaloTimer=setTimeout(()=>{guidedHaloTimer=null;guidedHaloShow(item)},3000)}
 const cue=()=>{guidedHaloQueue();$('branch-continue').style.display='none';if(stage==='flow'&&idx>=0&&idx<items.length&&items[idx].scene)PS.applyScene(items[idx].scene);if(stage==='flow'&&idx<items.length){$('headline').textContent=`${idx+1} · ${items[idx].name}`;$('cue').textContent=items[idx].answer; if(!items[idx].name.toLowerCase().includes('passenger briefing'))speak(voiceFor(idx));if(!items[idx].control||isStarterStep()){if(branchStep(items[idx])){$('branch-continue').style.display='inline-block';}else if(items[idx].name.toLowerCase().includes('passenger briefing')){setTimeout(()=>openBriefing(),150)}else if(items[idx].control==='static'||items[idx].control==='oiltemp'){toast(items[idx].control==='static'?'Press and hold the ALT STATIC valve':'Inspect and click the OIL TEMP gauge to choose a start condition')}else{const current=items[idx];setTimeout(()=>{if(stage==='flow'&&items[idx]===current)advance()},5200)}}}else if(stage==='verify'){$('headline').textContent='Verify on your kneeboard';$('cue').textContent='Review each item and compare it with the cockpit. Use the verification button when satisfied.';speak(endings.flow)}else if(stage==='done'){$('headline').textContent='Preflight Interior complete';$('cue').textContent=activeStartBranch==='cold'?defaultColdClosing:'You have completed the Preflight Interior module. Run it again to build familiarity. This is a training demonstration, not a substitute for the approved checklist.';speak(activeStartBranch==='cold'?defaultColdClosing:endings.review)}draw()};
 const advance=()=>{guidedHaloClear();idx++;if(idx>=items.length){stage='verify';verification=0;showFlowComplete()}else stage='flow';cue()};
-$('branch-continue').addEventListener('click',()=>{if(stage==='flow'&&branchStep(items[idx]))advance()});
+$('branch-continue').addEventListener('click',()=>{if(stage!=='flow'||!branchStep(items[idx]))return;if(isStarterStep()){starterNextCatch();return;}advance();});
 function showFlowComplete(){$('flow-banner-title').textContent='Flow complete';$('flow-banner-detail').textContent='Now check each item against your knee checklist.';$('flow-banner-btn').textContent='Begin checklist review';knee.classList.remove('hidden','fold');$('show-knee').textContent='Hide kneeboard';$('flow-banner').style.display='block';}
 $('flow-banner-btn').onclick=()=>{$('flow-banner').style.display='none';knee.classList.remove('hidden','fold');$('show-knee').textContent='Hide kneeboard';$('phase').scrollIntoView({block:'nearest'});};
 const start=()=>{guidedHaloClear();repairSpecialSteps();items=items.filter(item=>!branchStep(item));activeStartBranch=null;selectedStartCondition=null;decisionModal.classList.remove('show');cancelStaticHold();$('flow-banner').style.display='none';closeBriefing();keepDecisionLast();idx=0;stage='flow';verification=0;Object.keys(states).forEach(k=>delete states[k]);resetControls();draw();introPending=true;$('headline').textContent='Welcome to C172 FLOW TRAINER';$('cue').textContent=introText;toast('Audio-guided cockpit flow started');
@@ -962,7 +962,8 @@ staticEl.addEventListener('keydown',e=>{if(e.repeat)return;if(e.key===' '||e.key
 // Mirrors the alternate-static hold pattern (pointer + keyboard). While held the
 // starter cranks (WebAudio whir + chug, ~150 RPM on the tach); on a full hold the
 // engine catches, sputters, then settles at a 900 RPM idle and oil pressure goes green.
-// Releasing early aborts the crank. The branch-continue ("Next") button stays as fallback.
+// Releasing early aborts the crank. The branch-continue ("Next") button is a
+// fallback that triggers the same catch as a completed hold (starterNextCatch).
 const STARTER_HOLD_MS=3000;
 let starterHoldTimer=null,starterHoldInterval=null,starterHoldStart=0,starterHoldActive=false,starterHoldLastEnd=0;
 let starterCtxObj=null,starterNodes=null;
@@ -1302,6 +1303,23 @@ function finishStarterHold(){
   if(starterHoldInterval){clearInterval(starterHoldInterval);starterHoldInterval=null;}
   starterHoldHide();
   const step=items[idx];
+  starterCatch();
+  PS.set('magneto','BOTH',{record:false});
+  toast('Engine started — 900 RPM idle.');
+  setTimeout(()=>{if(stage==='flow'&&items[idx]===step)advance();},600);
+}
+// Next-button fallback on the starter step: the same catch as a completed
+// 3-second hold. Without this, pressing Next skipped the hold entirely —
+// the engine never caught, RPM stayed at 0, the prop never turned, and the
+// master-on gyro buzz kept going through the rest of the flow.
+function starterNextCatch(){
+  const step=items[idx];
+  if(starterHoldActive){finishStarterHold();return;}
+  // No hold in progress: build the crank nodes first so starterCatch has a
+  // master gain to attach the idle sound to, then catch immediately. The
+  // crank is cut within ~400 ms, so it is barely audible; the idle takes over.
+  starterCrankStart();
+  PS.set('keyIn',true,{record:false});
   starterCatch();
   PS.set('magneto','BOTH',{record:false});
   toast('Engine started — 900 RPM idle.');
