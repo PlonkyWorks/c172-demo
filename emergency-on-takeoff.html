@@ -20,7 +20,7 @@
 #staticControl,#oilTempControl{cursor:pointer}#staticControl.hot,#oilTempControl.hot{filter:drop-shadow(0 0 12px #55c8ff)}
 </style><style>#studio-open,#open-states{background:#163049;border:1px solid #4b6c87;border-radius:9px;padding:9px 12px;color:#e9f1fa}#studio-open:hover,#open-states:hover{background:#235274}</style><style id="takeoff-module-style">
 body.emergency-module #welcome,body.emergency-module #help,body.emergency-module #flow-banner,body.emergency-module #decision-modal,body.emergency-module #brief-modal,body.emergency-module #recall-launch,body.emergency-module #recall-panel,body.emergency-module #studio-open,body.emergency-module #open-states,body.emergency-module #footer {display:none!important}
-body.emergency-module #topbar {z-index:30}body.emergency-module #actions{display:none}body.emergency-module #kneeboard{z-index:40;transform:none;left:16px;bottom:15px;height:min(475px,65vh);width:min(365px,42vw)}
+body.emergency-module #topbar {z-index:30}body.emergency-module #actions{display:flex}body.emergency-module #actions button:not(#sound){display:none}body.emergency-module #kneeboard{z-index:40;transform:none;left:16px;bottom:15px;height:min(475px,65vh);width:min(365px,42vw)}
 body.emergency-module #ipad-head{cursor:default}body.emergency-module #ipad-body{overflow:auto}body.emergency-module #steps li{padding:11px;cursor:default}body.emergency-module #steps li.current{border:2px solid #55ccff}body.emergency-module #steps li.done{background:#0b3a32}body.emergency-module #ipad-foot{display:block}body.emergency-module #ipad-foot button{width:100%;font-size:13px;margin-top:8px}
 #takeoff-hud{position:fixed;z-index:35;top:83px;left:50%;transform:translateX(-50%);width:min(560px,95vw);background:#071a2deF;border:1px solid #77c7f2;border-radius:14px;padding:12px 16px;text-align:center;box-shadow:0 8px 24px #000a}
 #takeoff-hud .readouts{display:flex;justify-content:space-around;gap:8px;margin:9px 0;font-size:17px;font-weight:800}#takeoff-hud .readouts span{font-size:11px;color:#a8cadf;font-weight:500;display:block}#takeoff-message{color:#cde7f8;line-height:1.35;font-size:13px}#takeoff-controls{position:fixed;z-index:45;right:14px;bottom:14px;width:min(290px,35vw);background:#071b2ef2;border:1px solid #77a7c9;border-radius:13px;padding:12px;box-shadow:0 8px 25px #000b}#takeoff-controls button{border:1px solid #7ec9ee;border-radius:9px;background:#15517b;padding:12px;width:100%;font-weight:800;margin-top:8px}#takeoff-controls button:disabled{opacity:.5;cursor:not-allowed}#takeoff-controls p{font-size:12px;color:#a8c4d7;margin:7px 0}#takeoff-runway{position:fixed;z-index:1;top:0;left:0;width:100%;height:48%;pointer-events:none;opacity:.8;mask-image:linear-gradient(black 65%,transparent 100%)}#takeoff-runway svg{height:100%;width:100%;display:block}#takeoff-splash{position:fixed;inset:0;z-index:100;background:#04101beD;display:flex;align-items:center;justify-content:center;padding:18px}#takeoff-splash .dialog{max-width:560px;background:#122c42;border:1px solid #76bfeb;border-radius:20px;padding:28px;line-height:1.6}#takeoff-splash button{background:#057cb9;border:1px solid #82d6ff;color:white;padding:13px 20px;border-radius:11px;font-weight:800;font-size:16px;width:100%}
@@ -1088,7 +1088,7 @@ function boot(){
  const hud=document.createElement('div');hud.id='takeoff-hud';hud.innerHTML='<div id="takeoff-alert">RUNWAY 21 · READY</div><div class="readouts"><div><span>AIRSPEED</span><b id="kt">0</b> KIAS</div><div><span>SIMULATED ENGINE</span><b id="rpm">900</b> RPM</div><div><span>CHECKLIST</span><b id="stepcount">0/5</b></div></div><div id="takeoff-message">Begin the demonstration to start the takeoff roll.</div>';document.body.append(hud);
  const controls=document.createElement('div');controls.id='takeoff-controls';controls.innerHTML='<strong>Interactive controls</strong><p id="interaction-tip">Scenario ready.</p><button id="pedal" disabled>Apply brakes (rudder pedals)</button><button id="center-panel">Center cockpit view</button><p style="font-size:11px">Click the pictured throttle, flap switch, and master switch when prompted. The brake button represents pressing the upper portion of the rudder pedals.</p>';document.body.append(controls);
  $('center-panel').onclick=()=>{const c=$('center');if(c)c.click()};
- const steps=[{text:'Throttle — Idle',control:'throttle',tip:'Select the THROTTLE knob in the cockpit to pull power to idle.'},{text:'Brakes — Apply',control:'pedal',tip:'Press Apply brakes (rudder pedals). Use the brake portion of the rudder pedals, not the parking brake handle.'},{text:'Flaps — Up',control:'flaps',tip:'Select the WING FLAPS switch in the cockpit.'},{text:'Aircraft — Stop',control:'stop',tip:'Maintain braking until simulated airspeed reaches zero.'},{text:'Master — OFF',control:'master',tip:'Select the MASTER switch in the cockpit.'}];
+ const steps=[{text:'Throttle — Idle',control:'throttle',tip:'Pull the throttle to idle.'},{text:'Brakes — Apply',control:'pedal',tip:'Press the wheel brakes, down by your feet. Not the parking brake.'},{text:'Flaps — Up',control:'flaps',tip:'Move the flap lever up, right of the mixture.'},{text:'Aircraft — Stop',control:'stop',tip:'Keep braking until you stop.'},{text:'Master — OFF',control:'master',tip:'Switch the master off.'}];
  let mode='ready',index=0,speed=0,rpm=900,braking=false,t=0,last=0,audioCtx=null,osc=null,gain=null;
  const PS=window.PS;
  let cueTimer=null, cueTarget=null, cueRing=null;
@@ -1125,26 +1125,83 @@ function boot(){
  }
  function simulateGauge(id,v){try{if(PS&&PS.values){PS.values[id]=v; if(typeof PS.refresh==='function')PS.refresh();}}catch(e){}}
  function render(){ $('kt').textContent=Math.round(speed);$('rpm').textContent=Math.round(rpm);$('stepcount').textContent=index+'/5';const ol=$('steps');ol.innerHTML='';steps.forEach((step,i)=>{const li=document.createElement('li');li.className=i<index?'done':i===index&&mode==='check'?'current':'';li.innerHTML='<span class="num">'+(i<index?'✓':(i+1))+'</span><span><strong>'+step.text+'</strong>'+(i===index&&mode==='check'?'<small> · interact with cockpit</small>':'')+'</span>';ol.append(li)});$('progress').textContent=mode==='check'?index+' of 5 complete':mode==='done'?'Exercise complete':'Scenario running';$('pedal').disabled=mode!=='check'||index!==1;$('interaction-tip').textContent=mode==='check'?(steps[index]?.tip||''):mode==='done'?'Ground crew will tow the aircraft after it is secured.':'Observe the runway and cockpit.';}
- function say(s){$('takeoff-message').textContent=s;if(window.P24Recorded&&window.P24Recorded.say)window.P24Recorded.say(s)}
- function audioStart(){try{audioCtx=new (window.AudioContext||window.webkitAudioContext)();osc=audioCtx.createOscillator();gain=audioCtx.createGain();osc.type='sawtooth';osc.frequency.value=72;gain.gain.value=.018;osc.connect(gain).connect(audioCtx.destination);osc.start()}catch(e){}}
- function audioUpdate(){if(osc&&audioCtx){osc.frequency.setTargetAtTime(55+rpm*.04,audioCtx.currentTime,.09);gain.gain.setTargetAtTime(mode==='done'?0:Math.max(.0001,(rpm/2700)*.025),audioCtx.currentTime,.1)}}
+ function say(s){$('takeoff-message').textContent=s;if(emgSoundOn()&&window.P24Recorded&&window.P24Recorded.say)window.P24Recorded.say(s)}
+ function audioStart(){try{audioCtx=new (window.AudioContext||window.webkitAudioContext)();osc=audioCtx.createOscillator();gain=audioCtx.createGain();osc.type='sawtooth';osc.frequency.value=72;gain.gain.value=emgSoundOn()?0.018:0.0001;osc.connect(gain).connect(audioCtx.destination);osc.start()}catch(e){}}
+ function audioUpdate(){if(osc&&audioCtx){osc.frequency.setTargetAtTime(55+rpm*.04,audioCtx.currentTime,.09);gain.gain.setTargetAtTime(mode==='done'||!emgSoundOn()?0:Math.max(.0001,(rpm/2700)*.025),audioCtx.currentTime,.1)}}
  // ---- Control sound effects (WebAudio, synthesized in-page) ----
  // Small local helper (this module has no starter-sound helper): a flap
- // motor whir, a master-switch click, and a gyro spin-down. All start only
- // on the user's click on the prompted control; the takeoff-roll engine
- // hum (audioStart/audioUpdate) is untouched.
+ // motor whir, a master-switch click, and a gyro spin-down, plus the XR
+ // emergency set — runway rumble + prop-wash wind under the roll, engine
+ // cough at power loss, brake squeal fading with speed. One-shots check
+ // the Sound toggle before starting; continuous nodes are driven every
+ // frame and fall silent with Sound off. The takeoff-roll engine hum
+ // (audioStart/audioUpdate) is gated the same way.
  let sfxCtxObj=null;
- function sfxCtx(){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;try{if(!sfxCtxObj)sfxCtxObj=new AC();const ctx=sfxCtxObj;if(ctx.state==='suspended')ctx.resume().catch(()=>{});return ctx;}catch(e){return null;}}
+ function emgSoundOn(){const b=document.getElementById('sound');return !b||b.textContent.indexOf('off')===-1;}
+ function sfxCtx(){if(!emgSoundOn())return null;const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;try{if(!sfxCtxObj)sfxCtxObj=new AC();const ctx=sfxCtxObj;if(ctx.state==='suspended')ctx.resume().catch(()=>{});return ctx;}catch(e){return null;}}
  function sfxNoiseBuf(ctx){if(!ctx._sfxNoise){const len=Math.max(1,Math.floor(ctx.sampleRate*0.08));const b=ctx.createBuffer(1,len,ctx.sampleRate);const d=b.getChannelData(0);for(let i=0;i<len;i++)d[i]=Math.random()*2-1;ctx._sfxNoise=b;}return ctx._sfxNoise;}
- function sfxBurst(ctx,freq,q,peak,dur){try{const src=ctx.createBufferSource();src.buffer=sfxNoiseBuf(ctx);const bp=ctx.createBiquadFilter();bp.type='bandpass';bp.frequency.value=freq;bp.Q.value=q;const g=ctx.createGain();const t=ctx.currentTime;g.gain.setValueAtTime(peak,t);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);src.connect(bp);bp.connect(g);g.connect(ctx.destination);src.start(t);src.stop(t+dur+0.02);}catch(e){}}
- function sfxTone(ctx,type,f0,f1,peak,dur,lpFreq){try{const o=ctx.createOscillator();o.type=type;const t=ctx.currentTime;o.frequency.setValueAtTime(f0,t);if(f1!==null&&f1!==f0)o.frequency.exponentialRampToValueAtTime(Math.max(1,f1),t+dur);const g=ctx.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(peak,t+0.008);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);let last=o;if(lpFreq){const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=lpFreq;o.connect(f);last=f;}last.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+dur+0.05);return o;}catch(e){return null;}}
+ function sfxBurst(ctx,freq,q,peak,dur,delay,type,sweepTo){try{const src=ctx.createBufferSource();src.buffer=sfxNoiseBuf(ctx);const bp=ctx.createBiquadFilter();bp.type=type||'bandpass';bp.frequency.value=freq;bp.Q.value=q;const g=ctx.createGain();const t=ctx.currentTime+(delay||0);if(sweepTo)bp.frequency.exponentialRampToValueAtTime(sweepTo,t+dur);g.gain.value=0.0001;g.gain.setValueAtTime(peak,t);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);src.connect(bp);bp.connect(g);g.connect(ctx.destination);src.start(t);src.stop(t+dur+0.02);}catch(e){}}
+ function sfxTone(ctx,type,f0,f1,peak,dur,lpFreq,delay){try{const o=ctx.createOscillator();o.type=type;const t=ctx.currentTime+(delay||0);o.frequency.setValueAtTime(f0,t);if(f1!==null&&f1!==f0)o.frequency.exponentialRampToValueAtTime(Math.max(1,f1),t+dur);const g=ctx.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(peak,t+0.008);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);let last=o;if(lpFreq){const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=lpFreq;o.connect(f);last=f;}last.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+dur+0.05);return o;}catch(e){return null;}}
  function sfxEmgClick(){const ctx=sfxCtx();if(!ctx)return;sfxBurst(ctx,2600,1.1,0.13,0.055);sfxTone(ctx,'square',1500,null,0.045,0.04);}
- function sfxEmgFlapWhir(){const ctx=sfxCtx();if(!ctx)return;try{const master=ctx.createGain();master.gain.value=0.0001;master.connect(ctx.destination);const osc=ctx.createOscillator();osc.type='sawtooth';osc.frequency.value=235;const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=650;const lfo=ctx.createOscillator();lfo.type='sine';lfo.frequency.value=5.5;const lg=ctx.createGain();lg.gain.value=0.015;lfo.connect(lg);lg.connect(master.gain);osc.connect(lp);lp.connect(master);master.gain.setTargetAtTime(0.05,ctx.currentTime,0.06);osc.start();lfo.start();setTimeout(()=>{try{master.gain.setTargetAtTime(0.0001,ctx.currentTime,0.05);osc.stop(ctx.currentTime+0.25);lfo.stop(ctx.currentTime+0.25);}catch(e){}},1400);}catch(e){}}
- function sfxEmgSpinDown(){const ctx=sfxCtx();if(!ctx)return;try{const master=ctx.createGain();master.gain.value=0.0001;master.connect(ctx.destination);const osc=ctx.createOscillator();osc.type='sine';const t=ctx.currentTime;osc.frequency.setValueAtTime(520,t);osc.frequency.exponentialRampToValueAtTime(85,t+2);const osc2=ctx.createOscillator();osc2.type='sine';osc2.frequency.setValueAtTime(1040,t);osc2.frequency.exponentialRampToValueAtTime(170,t+2);const g2=ctx.createGain();g2.gain.value=0.3;osc.connect(master);osc2.connect(g2);g2.connect(master);master.gain.setValueAtTime(0.03,t);master.gain.exponentialRampToValueAtTime(0.0001,t+2);osc.start(t);osc2.start(t);osc.stop(t+2.1);osc2.stop(t+2.1);}catch(e){}}
+ function sfxEmgFlapWhir(){const ctx=sfxCtx();if(!ctx)return;try{const master=ctx.createGain();master.gain.value=0.0001;master.connect(ctx.destination);const osc=ctx.createOscillator();osc.type='sawtooth';osc.frequency.value=235;const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=650;const lfo=ctx.createOscillator();lfo.type='sine';lfo.frequency.value=5.5;const lg=ctx.createGain();lg.gain.value=0.015;lfo.connect(lg);lg.connect(master.gain);osc.connect(lp);lp.connect(master);master.gain.setTargetAtTime(0.05,ctx.currentTime,0.06);osc.start();lfo.start();emgFlapLive={ctx,master,oscs:[osc,lfo]};setTimeout(()=>{try{emgFlapLive=null;master.gain.setTargetAtTime(0.0001,ctx.currentTime,0.05);osc.stop(ctx.currentTime+0.25);lfo.stop(ctx.currentTime+0.25);}catch(e){}},2300);}catch(e){}}
+ function sfxEmgSpinDown(){const ctx=sfxCtx();if(!ctx)return;try{const master=ctx.createGain();master.gain.value=0.0001;master.connect(ctx.destination);const osc=ctx.createOscillator();osc.type='sine';const t=ctx.currentTime;osc.frequency.setValueAtTime(520,t);osc.frequency.exponentialRampToValueAtTime(85,t+2);const osc2=ctx.createOscillator();osc2.type='sine';osc2.frequency.setValueAtTime(1040,t);osc2.frequency.exponentialRampToValueAtTime(170,t+2);const g2=ctx.createGain();g2.gain.value=0.3;osc.connect(master);osc2.connect(g2);g2.connect(master);master.gain.setValueAtTime(0.03,t);master.gain.exponentialRampToValueAtTime(0.0001,t+2);emgSpinLive={ctx,master,oscs:[osc,osc2]};osc.start(t);osc2.start(t);osc.stop(t+2.1);osc2.stop(t+2.1);setTimeout(()=>{if(emgSpinLive&&emgSpinLive.master===master)emgSpinLive=null;},2200);}catch(e){}}
 
- function advance(){clearCue();index++; if(index>=5){mode='done';$('takeoff-alert').textContent='EXERCISE COMPLETE · AIRCRAFT SECURED';say('Engine-out aircraft secured. Ground crew tow illustrated; the aircraft does not taxi under its own power.');setTimeout(()=>{$('takeoff-message').textContent='Simulated ground-crew tow clear of Runway 21.';runway.querySelector('svg').style.transform='translateX(-15%) rotate(-3deg)';},1100)}render();if(mode==='check')queueCue()}
- function trigger(){mode='check';rpm=350; $('takeoff-alert').textContent='ENGINE POWER LOSS · REJECT TAKEOFF';say('Power lost before rotation. Work through the five checklist items.');render();queueCue();}
- function doControl(c){if(mode!=='check')return; if(index===0&&c==='throttle'){rpm=650;say('Throttle moved to idle. Continue to wheel brakes.');advance()}else if(index===1&&c==='pedal'){braking=true;say('Wheel brakes applied. Now move to the flap switch.');advance()}else if(index===2&&c==='flaps'){sfxEmgFlapWhir();say('Flaps are up. Maintain braking until the aircraft stops.');advance()}else if(index===4&&c==='master'){sfxEmgClick();sfxEmgSpinDown();rpm=0;say('Master switched off. Exercise complete.');advance()}}
+  // ---- Emergency roll / brake sounds (XR parity) ----
+ // Runway rumble + prop-wash wind run under the roll; the cough fires at
+ // power loss; the squeal fades with speed while braking. Continuous
+ // nodes are built once at roll start and driven every frame, matching
+ // the XR's rollingUpdate / brakeUpdate values.
+ let emgRoll=null,emgBrake=null,emgFlapLive=null,emgSpinLive=null;
+ function sfxEmgRollStart(){const ctx=sfxCtx();if(!ctx||emgRoll)return;try{
+   const mk=(type,freq)=>{const src=ctx.createBufferSource();src.buffer=sfxNoiseBuf(ctx);src.loop=true;const f=ctx.createBiquadFilter();f.type=type;f.frequency.value=freq;const g=ctx.createGain();g.gain.value=0;src.connect(f);f.connect(g);g.connect(ctx.destination);src.start();return{gain:g,filter:f,srcs:[src]};};
+   emgRoll={ctx,rumble:mk('lowpass',260),wind:mk('bandpass',380)};
+ }catch(e){emgRoll=null;}}
+ function sfxEmgRollUpdate(){if(!emgRoll)return;const on=emgSoundOn()&&mode!=='done';const t=emgRoll.ctx.currentTime;const k=Math.min(1,speed/54);
+   emgRoll.rumble.gain.gain.setTargetAtTime(on?(0.075*k*k+0.02*k):0,t,0.15);
+   emgRoll.rumble.filter.frequency.setTargetAtTime(240+speed*15,t,0.15);
+   emgRoll.wind.gain.gain.setTargetAtTime(on?(0.007+Math.min(rpm,2450)/2450*0.022):0,t,0.25);
+   emgRoll.wind.filter.frequency.setTargetAtTime(380+rpm*0.35,t,0.25);}
+ function sfxEmgRollStop(){if(!emgRoll)return;const r=emgRoll;emgRoll=null;try{const t=r.ctx.currentTime;[r.rumble,r.wind].forEach(n=>{n.gain.gain.setTargetAtTime(0,t,0.12);});setTimeout(()=>{[r.rumble,r.wind].forEach(n=>{n.srcs.forEach(s=>{try{s.stop();}catch(e){}});});},900);}catch(e){}}
+ function sfxEmgBrakeStart(quiet){const ctx=sfxCtx();if(!ctx||emgBrake)return;try{
+   if(!quiet)sfxBurst(ctx,900,0.8,0.05,0.3,0,'bandpass',500); // hydraulic bite
+   const g=ctx.createGain();g.gain.value=0;g.connect(ctx.destination);
+   const sq=ctx.createOscillator();sq.type='sine';sq.frequency.value=2350;
+   const sg=ctx.createGain();sg.gain.value=0.5;
+   const nz=ctx.createBufferSource();nz.buffer=sfxNoiseBuf(ctx);nz.loop=true;
+   const bp=ctx.createBiquadFilter();bp.type='bandpass';bp.frequency.value=2900;bp.Q.value=2.2;
+   const ng=ctx.createGain();ng.gain.value=0.5;
+   sq.connect(sg);sg.connect(g);nz.connect(bp);bp.connect(ng);ng.connect(g);
+   sq.start();nz.start();
+   emgBrake={ctx,gain:g,squeal:sq,srcs:[sq,nz]};
+ }catch(e){emgBrake=null;}}
+ function sfxEmgBrakeUpdate(){if(!emgBrake)return;const on=emgSoundOn()&&braking&&speed>2.5;const t=emgBrake.ctx.currentTime;
+   emgBrake.gain.gain.setTargetAtTime(on?0.016*Math.min(1,speed/38):0,t,0.12);
+   emgBrake.squeal.frequency.setTargetAtTime(2050+speed*17,t,0.12);}
+ function sfxEmgBrakeStop(){if(!emgBrake)return;const b=emgBrake;emgBrake=null;try{const t=b.ctx.currentTime;b.gain.gain.setTargetAtTime(0,t,0.12);setTimeout(()=>{b.srcs.forEach(s=>{try{s.stop();}catch(e){}});},700);}catch(e){}}
+ function sfxEmgCough(){const ctx=sfxCtx();if(!ctx)return;try{
+   [0,0.22,0.47].forEach((d,i)=>{sfxBurst(ctx,380-i*70,0.9,0.11-i*0.025,0.16,d);sfxTone(ctx,'sawtooth',150-i*35,70,0.05-i*0.012,0.18,null,d);});
+   sfxBurst(ctx,1200,0.6,0.028,0.7,0.15,'highpass',700); // wind over the airframe
+ }catch(e){}}
+ function sfxEmgStopSettle(){const ctx=sfxCtx();if(!ctx)return;sfxBurst(ctx,700,0.8,0.04,0.35,0,'bandpass',380);sfxTone(ctx,'sine',88,58,0.07,0.3,null,0.1);}
+ // Sound off silences everything still sounding (preflight fix pattern: a
+ // second listener on the shared #sound button, read after its own handler
+ // has flipped the label). Sound back on rebuilds whatever the current
+ // phase should be running; per-frame updates restore the levels.
+ function emgSilenceAll(){
+   if(gain&&audioCtx){try{gain.gain.setTargetAtTime(0,audioCtx.currentTime,0.08);}catch(e){}}
+   sfxEmgRollUpdate();sfxEmgBrakeUpdate();
+   [emgFlapLive,emgSpinLive].forEach(n=>{if(!n)return;try{const t=n.ctx.currentTime;n.master.gain.setTargetAtTime(0.0001,t,0.05);setTimeout(()=>{n.oscs.forEach(o=>{try{o.stop();}catch(e){}});},300);}catch(e){}});
+   emgFlapLive=null;emgSpinLive=null;
+ }
+ function emgRestoreSounds(){
+   if(mode==='roll'||mode==='check'){
+     if(!emgRoll)sfxEmgRollStart();
+     if(braking&&!emgBrake)sfxEmgBrakeStart(true);
+   }
+ }
+function advance(){clearCue();index++; if(index>=5){mode='done';sfxEmgRollStop();sfxEmgBrakeStop();$('takeoff-alert').textContent='EXERCISE COMPLETE · AIRCRAFT SECURED';say('Engine-out aircraft secured. Ground crew tow illustrated; the aircraft does not taxi under its own power.');setTimeout(()=>{$('takeoff-message').textContent='Simulated ground-crew tow clear of Runway 21.';runway.querySelector('svg').style.transform='translateX(-15%) rotate(-3deg)';},1100)}render();if(mode==='check')queueCue()}
+ function trigger(){mode='check';rpm=350;sfxEmgCough(); $('takeoff-alert').textContent='ENGINE POWER LOSS · REJECT TAKEOFF';say('Power lost before rotation. Work through the five checklist items.');render();queueCue();}
+ function doControl(c){if(mode!=='check')return; if(index===0&&c==='throttle'){rpm=650;say('Throttle moved to idle. Continue to wheel brakes.');advance()}else if(index===1&&c==='pedal'){braking=true;sfxEmgBrakeStart();say('Wheel brakes applied. Now move to the flap switch.');advance()}else if(index===2&&c==='flaps'){sfxEmgFlapWhir();say('Flaps are up. Maintain braking until the aircraft stops.');advance()}else if(index===4&&c==='master'){sfxEmgClick();sfxEmgSpinDown();sfxEmgRollStop();sfxEmgBrakeStop();rpm=0;say('Master switched off. Exercise complete.');advance()}}
  $('pedal').addEventListener('click',()=>doControl('pedal'));
  // Capture cockpit click before inherited Preflight Interior handlers; do not run the other module's checklist.
  document.addEventListener('pointerdown',e=>{if(mode!=='check')return;const el=e.target.closest?.('#cockpit [data-control],#cockpit [data-ps="flaps"]');if(el){e.stopImmediatePropagation();e.preventDefault()}},true);
@@ -1152,20 +1209,25 @@ function boot(){
  document.addEventListener('keydown',e=>{if(!['Enter',' '].includes(e.key))return;const el=e.target.closest?.('#cockpit [data-control],#cockpit [data-ps="flaps"]');if(el){e.preventDefault();el.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true}))}},true);
  function frame(now){if(mode==='ready')return;const dt=Math.min((now-last)/1000||0,.06);last=now;
  if(mode==='roll'){t+=dt;rpm=Math.min(2450,900+850*t);speed=Math.min(54,11*t);if(t>=5.05)trigger()}
- if(mode==='check'){if(braking){speed=Math.max(0,speed-17*dt)}else{speed=Math.max(0,speed-1.5*dt)}if(index===3&&speed===0){say('Aircraft stopped straight ahead. Select the master switch.');advance()}}
+ if(mode==='check'){if(braking){speed=Math.max(0,speed-17*dt)}else{speed=Math.max(0,speed-1.5*dt)}if(index===3&&speed===0){sfxEmgBrakeStop();sfxEmgStopSettle();say('Aircraft stopped straight ahead. Select the master switch.');advance()}}
  if(mode==='done')speed=0;
  // Animate scene motion and preserve full cockpit foreground.
  const stripes=$('runway-stripes');if(stripes)stripes.setAttribute('transform',mode==='roll'?`translate(0 ${Math.round((t*37)%75)})`: 'translate(0 0)');
- renderGauges();audioUpdate();requestAnimationFrame(frame)}
+ renderGauges();audioUpdate();sfxEmgRollUpdate();sfxEmgBrakeUpdate();requestAnimationFrame(frame)}
  function renderGauges(){ $('kt').textContent=Math.round(speed);$('rpm').textContent=Math.round(rpm);try{const n=$('cockpit').querySelector('[data-n="airspeed"]');if(n&&window.COCKPIT_MAP)n.setAttribute('transform','rotate('+window.COCKPIT_MAP.asi(speed)+')');const a=$('cockpit').querySelector('[data-n="rpm"]');if(a&&window.COCKPIT_MAP)a.setAttribute('transform','rotate('+window.COCKPIT_MAP.tach(rpm)+')')}catch(e){}}
  const emergencyIntro='Power loss on takeoff. You are at the start of Runway Two One. The aircraft will accelerate, then lose power before rotation. Work the five-item checklist.';
  $('scenario-launch').onclick=()=>{
    const launch=$('scenario-launch');launch.disabled=true;launch.textContent='Narrator introduction playing…';
    const prompt=intro.querySelector('p');if(prompt)prompt.textContent=emergencyIntro;
    let started=false;
-   const beginRoll=()=>{if(started)return;started=true;intro.remove();if($('welcome'))$('welcome').classList.add('dismissed');$('kneeboard').classList.remove('hidden');mode='roll';audioStart();t=0;last=performance.now();$('takeoff-alert').textContent='TAKEOFF ROLL · RUNWAY 21';say('Simulated full-power acceleration. Watch the airspeed and engine RPM.');render();requestAnimationFrame(frame)};
-   window.P24Recorded.say(emergencyIntro,beginRoll);setTimeout(beginRoll,17000);
+   const beginRoll=()=>{if(started)return;started=true;intro.remove();if($('welcome'))$('welcome').classList.add('dismissed');$('kneeboard').classList.remove('hidden');mode='roll';audioStart();sfxEmgRollStart();t=0;last=performance.now();$('takeoff-alert').textContent='TAKEOFF ROLL · RUNWAY 21';say('Simulated full-power acceleration. Watch the airspeed and engine RPM.');render();requestAnimationFrame(frame)};
+   if(emgSoundOn())window.P24Recorded.say(emergencyIntro,beginRoll);setTimeout(beginRoll,emgSoundOn()?17000:500); // no intro to wait for with Sound off
  };
+ // Sound toggle (XR parity): a second listener on the shared #sound
+ // button, read after its own handler flips the label — silence
+ // everything on off, rebuild what the phase needs on on.
+ const soundBtn=$('sound');
+ if(soundBtn)soundBtn.addEventListener('click',()=>{setTimeout(()=>{if(emgSoundOn())emgRestoreSounds();else emgSilenceAll();},0);});
  render();
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
