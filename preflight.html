@@ -1010,6 +1010,12 @@ function starterCatch(){
   // Gauges first: tach climbs to 900 RPM idle, oil pressure into the green.
   PS.set('rpm',900,{record:false});
   PS.set('oilPress',58,{record:false});
+  // The prop is turning now, so the master-on gyro buzz and the master-on
+  // panel fan fade out over the same spin-down as master-off — the engine
+  // sound takes over from here. (The Avionics step still fires the fan on
+  // its own when the radios come fully on; the shared node resumes it.)
+  sfxGyroStop();
+  sfxFanStop();
   if(!n||!ctx)return;
   try{n.master.gain.setTargetAtTime(0.0001,ctx.currentTime,0.08)}catch(e){}
   const crankOscs=n.oscs;n.oscs=[];
@@ -1073,6 +1079,10 @@ function sfxClunk(){const ctx=getStarterCtx();if(!ctx)return;sfxTone(ctx,'sine',
 function sfxThunk(){const ctx=getStarterCtx();if(!ctx)return;sfxTone(ctx,'sine',58,38,0.24,0.18,180);sfxBurst(ctx,180,0.8,0.09,0.10);}
 function sfxDetent(){const ctx=getStarterCtx();if(!ctx)return;sfxTone(ctx,'sine',130,80,0.18,0.10,400);sfxBurst(ctx,1900,1.2,0.09,0.05);}
 function sfxGyroStart(){
+  // The buzz runs only while the master is on and the engine is not running:
+  // once the prop is turning the engine sound takes over, so a master off/on
+  // cycle with the engine running does not bring the hum back.
+  if(window.PS&&typeof PS.get==='function'&&PS.get('rpm')>=900)return;
   const ctx=getStarterCtx();if(!ctx)return;
   if(sfxGyro){
     try{const t=ctx.currentTime,g=sfxGyro;if(g.stopTimer){clearTimeout(g.stopTimer);g.stopTimer=null;}
