@@ -924,11 +924,11 @@ const start=()=>{guidedHaloClear();repairSpecialSteps();items=items.filter(item=
   if(audio){window.P24Recorded.say(introText,finishIntro);setTimeout(finishIntro,12500)}else finishIntro();
 };
 function updateControl(k){PS.controlState(k,!!states[k])}
-const resetControls=()=>{starterHoldReset();['brake','seat','master','beacon','nav','breakers','fuel','key'].forEach(k=>{states[k]=false});PS.resetToBaseline();const bc=$('breakersControl');if(bc)bc.setAttribute('data-inspected','false')};
+const resetControls=()=>{starterHoldReset();sfxAllStop();['brake','seat','master','beacon','nav','breakers','fuel','key'].forEach(k=>{states[k]=false});PS.resetToBaseline();const bc=$('breakersControl');if(bc)bc.setAttribute('data-inspected','false')};
 const confirmBreaker=()=>{
   if(stage!=='flow'||items[idx]?.control!=='breakers'||observer)return false;
   if(states.breakers)return true;
-  states.breakers=true; updateControl('breakers');
+  states.breakers=true; updateControl('breakers'); sfxClick();
   toast('Circuit breakers checked — continuing flow');
   // Advance directly, not through a delayed click handler that can be lost.
   advance();
@@ -1030,6 +1030,143 @@ function starterHoldReset(){
   if(starterHoldInterval){clearInterval(starterHoldInterval);starterHoldInterval=null;}
   starterHoldActive=false;starterHoldHide();starterNodesStop();
 }
+// ---- Switch & control sound effects (WebAudio, synthesized in-page) ----
+// Extends the starter's shared AudioContext (getStarterCtx): short, subtle
+// sounds that start only on a user interaction and stop cleanly on reset.
+// State changes are observed by wrapping PS.set, so any flip of a switch —
+// by the flow, the recall trainer, or the studio drawer — sounds the same.
+let sfxGyro=null,sfxPump=null,sfxFlap=null;
+function sfxNoiseBuf(ctx){
+  if(!ctx._sfxNoise){const len=Math.max(1,Math.floor(ctx.sampleRate*0.08));const b=ctx.createBuffer(1,len,ctx.sampleRate);const d=b.getChannelData(0);for(let i=0;i<len;i++)d[i]=Math.random()*2-1;ctx._sfxNoise=b;}
+  return ctx._sfxNoise;
+}
+function sfxBurst(ctx,freq,q,peak,dur){
+  try{
+    const src=ctx.createBufferSource();src.buffer=sfxNoiseBuf(ctx);
+    const bp=ctx.createBiquadFilter();bp.type='bandpass';bp.frequency.value=freq;bp.Q.value=q;
+    const g=ctx.createGain();const t=ctx.currentTime;
+    g.gain.setValueAtTime(peak,t);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+    src.connect(bp);bp.connect(g);g.connect(ctx.destination);src.start(t);src.stop(t+dur+0.02);
+  }catch(e){}
+}
+function sfxTone(ctx,type,f0,f1,peak,dur,lpFreq){
+  try{
+    const o=ctx.createOscillator();o.type=type;const t=ctx.currentTime;
+    o.frequency.setValueAtTime(f0,t);
+    if(f1!==null&&f1!==f0)o.frequency.exponentialRampToValueAtTime(Math.max(1,f1),t+dur);
+    const g=ctx.createGain();
+    g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(peak,t+0.008);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+    let last=o;
+    if(lpFreq){const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=lpFreq;o.connect(f);last=f;}
+    last.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+dur+0.05);
+    return o;
+  }catch(e){return null;}
+}
+function sfxClick(){const ctx=getStarterCtx();if(!ctx)return;sfxBurst(ctx,2600,1.1,0.13,0.055);sfxTone(ctx,'square',1500,null,0.045,0.04);}
+function sfxMetalClick(){const ctx=getStarterCtx();if(!ctx)return;sfxBurst(ctx,3400,1.4,0.11,0.05);sfxTone(ctx,'triangle',2600,1900,0.06,0.09);}
+function sfxClunk(){const ctx=getStarterCtx();if(!ctx)return;sfxTone(ctx,'sine',95,55,0.22,0.14,300);sfxBurst(ctx,300,0.8,0.11,0.09);}
+function sfxThunk(){const ctx=getStarterCtx();if(!ctx)return;sfxTone(ctx,'sine',58,38,0.24,0.18,180);sfxBurst(ctx,180,0.8,0.09,0.10);}
+function sfxDetent(){const ctx=getStarterCtx();if(!ctx)return;sfxTone(ctx,'sine',130,80,0.18,0.10,400);sfxBurst(ctx,1900,1.2,0.09,0.05);}
+function sfxGyroStart(){
+  const ctx=getStarterCtx();if(!ctx)return;
+  if(sfxGyro){
+    try{const t=ctx.currentTime,g=sfxGyro;if(g.stopTimer){clearTimeout(g.stopTimer);g.stopTimer=null;}
+      g.osc.frequency.cancelScheduledValues(t);g.osc.frequency.setTargetAtTime(620,t,0.5);
+      g.osc2.frequency.cancelScheduledValues(t);g.osc2.frequency.setTargetAtTime(1240,t,0.5);
+      g.master.gain.cancelScheduledValues(t);g.master.gain.setTargetAtTime(0.03,t,0.4);}catch(e){}
+    return;
+  }
+  try{
+    const master=ctx.createGain();master.gain.value=0.0001;master.connect(ctx.destination);
+    const osc=ctx.createOscillator();osc.type='sine';
+    osc.frequency.setValueAtTime(170,ctx.currentTime);osc.frequency.linearRampToValueAtTime(620,ctx.currentTime+3);
+    const osc2=ctx.createOscillator();osc2.type='sine';
+    osc2.frequency.setValueAtTime(340,ctx.currentTime);osc2.frequency.linearRampToValueAtTime(1240,ctx.currentTime+3);
+    const g2=ctx.createGain();g2.gain.value=0.35;
+    osc.connect(master);osc2.connect(g2);g2.connect(master);
+    master.gain.setTargetAtTime(0.03,ctx.currentTime,0.8);
+    osc.start();osc2.start();
+    sfxGyro={ctx,master,osc,osc2,stopTimer:null};
+  }catch(e){}
+}
+function sfxGyroStop(){
+  const g=sfxGyro;if(!g)return;
+  const ctx=g.ctx,t=ctx.currentTime;
+  try{
+    g.osc.frequency.cancelScheduledValues(t);g.osc.frequency.setTargetAtTime(85,t,0.55);
+    g.osc2.frequency.cancelScheduledValues(t);g.osc2.frequency.setTargetAtTime(170,t,0.55);
+    g.master.gain.cancelScheduledValues(t);g.master.gain.setTargetAtTime(0.0001,t,0.55);
+  }catch(e){}
+  if(g.stopTimer)clearTimeout(g.stopTimer);
+  g.stopTimer=setTimeout(()=>{try{g.osc.stop();g.osc2.stop();}catch(e){}if(sfxGyro===g)sfxGyro=null;},2200);
+}
+function sfxPumpStart(){
+  const ctx=getStarterCtx();if(!ctx||sfxPump)return;
+  try{
+    const master=ctx.createGain();master.gain.value=0.0001;master.connect(ctx.destination);
+    const osc=ctx.createOscillator();osc.type='sawtooth';osc.frequency.value=880;
+    const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1400;
+    const lfo=ctx.createOscillator();lfo.type='sine';lfo.frequency.value=7;
+    const lg=ctx.createGain();lg.gain.value=0.006;
+    lfo.connect(lg);lg.connect(master.gain);
+    osc.connect(lp);lp.connect(master);
+    master.gain.setTargetAtTime(0.028,ctx.currentTime,0.08);
+    osc.start();lfo.start();
+    sfxPump={ctx,master,oscs:[osc,lfo]};
+  }catch(e){}
+}
+function sfxPumpStop(){
+  const p=sfxPump;if(!p)return;sfxPump=null;
+  try{p.master.gain.setTargetAtTime(0.0001,p.ctx.currentTime,0.05);p.oscs.forEach(o=>{try{o.stop(p.ctx.currentTime+0.3)}catch(e){}});}catch(e){}
+}
+function sfxFlapWhir(steps){
+  const ctx=getStarterCtx();if(!ctx)return;
+  if(sfxFlap){try{sfxFlap.oscs.forEach(o=>{try{o.stop()}catch(e){}});}catch(e){}if(sfxFlap.timer)clearTimeout(sfxFlap.timer);sfxFlap=null;}
+  const dur=Math.min(2.4,Math.max(0.7,0.7*(steps||1)));
+  try{
+    const master=ctx.createGain();master.gain.value=0.0001;master.connect(ctx.destination);
+    const osc=ctx.createOscillator();osc.type='sawtooth';osc.frequency.value=235;
+    const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=650;
+    const lfo=ctx.createOscillator();lfo.type='sine';lfo.frequency.value=5.5;
+    const lg=ctx.createGain();lg.gain.value=0.015;
+    lfo.connect(lg);lg.connect(master.gain);
+    osc.connect(lp);lp.connect(master);
+    master.gain.setTargetAtTime(0.05,ctx.currentTime,0.06);
+    osc.start();lfo.start();
+    const nodes={ctx,master,oscs:[osc,lfo],timer:null};
+    nodes.timer=setTimeout(()=>{try{master.gain.setTargetAtTime(0.0001,ctx.currentTime,0.05);osc.stop(ctx.currentTime+0.25);lfo.stop(ctx.currentTime+0.25);}catch(e){}if(sfxFlap===nodes)sfxFlap=null;},dur*1000);
+    sfxFlap=nodes;
+  }catch(e){}
+}
+function sfxAllStop(){
+  if(sfxPump)sfxPumpStop();
+  if(sfxFlap){try{sfxFlap.oscs.forEach(o=>{try{o.stop()}catch(e){}});}catch(e){}if(sfxFlap.timer)clearTimeout(sfxFlap.timer);sfxFlap=null;}
+  if(sfxGyro){
+    const g=sfxGyro;sfxGyro=null;
+    try{const t=g.ctx.currentTime;if(g.stopTimer)clearTimeout(g.stopTimer);g.master.gain.cancelScheduledValues(t);g.master.gain.setTargetAtTime(0.0001,t,0.12);setTimeout(()=>{try{g.osc.stop();g.osc2.stop();}catch(e){}},500);}catch(e){}
+  }
+}
+const FLAP_ORDER=['UP','10','20','30'];
+function sfxOnState(id,oldV,newV){
+  try{
+    if(id==='bat'){if(newV){sfxClunk();sfxGyroStart();}else sfxGyroStop();}
+    else if(id==='fuelPump'){if(newV)sfxPumpStart();else sfxPumpStop();}
+    else if(id==='flaps'){const a=FLAP_ORDER.indexOf(String(oldV)),b=FLAP_ORDER.indexOf(String(newV));sfxFlapWhir(Math.max(1,Math.abs(b-a)||1));}
+    else if(id==='fuelSel'){sfxDetent();}
+    else if(id==='parkBrake'){sfxThunk();}
+    else if(id==='keyIn'){if(!oldV&&newV)sfxMetalClick();}
+    else if(id==='bcnStrobe'||id==='navLt'||id==='landLt'||id==='taxiLt'||id==='strobeLt'||id==='pitotHeat'||id==='avMaster'){sfxClick();}
+  }catch(e){}
+}
+// Observe every PS state change so each flip sounds the same however it was
+// made (guided flow, recall trainer, or studio drawer). Installed once.
+if(window.PS&&typeof PS.set==='function'&&!PS.set._sfxWrapped){
+  const _psSetOrig=PS.set.bind(PS);
+  const _psSetWrapped=function(id,v,opts){const before=this.values?this.values[id]:undefined;const r=_psSetOrig(id,v,opts);const after=this.values[id];if(before!==after)sfxOnState(id,before,after);return r;};
+  _psSetWrapped._sfxWrapped=true;
+  PS.set=_psSetWrapped;
+}
+
 function startStarterHold(e){
   if(!isStarterStep())return false;
   if(observer){toast('Observer mode: switch to Pilot in Command to operate controls.');return false;}
@@ -1126,6 +1263,20 @@ controls.forEach(el=>{
 $('mixtureControl').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('mixtureControl').dispatchEvent(new MouseEvent('click',{bubbles:true}));}});
 for(const id of ['fuelPumpControl','keyControl'])document.getElementById(id)?.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();if(e.repeat)return;if(id==='keyControl'&&isStarterStep()){startStarterHold(e);return;}e.currentTarget.dispatchEvent(new MouseEvent('click',{bubbles:true}));}});
 document.getElementById('keyControl')?.addEventListener('keyup',e=>{if(e.key==='Enter'||e.key===' '){cancelStarterHold(e);}});
+// Free-play light/avionics toggles (no flow step, so not .usable controls):
+// flip on click with the mechanical click from the PS.set wrapper. This
+// never advances the flow; the studio drawer still owns its own picks.
+const SFX_FREE_TOGGLES=['landLt','taxiLt','strobeLt','pitotHeat','avMaster'];
+document.addEventListener('click',e=>{
+  if(window.PS&&PS.drawerOpen)return;
+  if(e.defaultPrevented)return;
+  const el=e.target&&e.target.closest?e.target.closest('#cockpit [data-ps]'):null;
+  if(!el)return;
+  const id=el.getAttribute('data-ps');
+  if(!SFX_FREE_TOGGLES.includes(id))return;
+  try{PS.set(id,!PS.get(id),{record:false});}catch(err){}
+});
+
 $('begin-demo').addEventListener('click',()=>{$('welcome').classList.add('dismissed');$('start').click()});
 $('start').addEventListener('click',()=>{if(stage==='done'){$('start').textContent='Start audio flow'}start()});$('reset').addEventListener('click',()=>{$('flow-banner').style.display='none';closeBriefing();introPending=false;window.P24Recorded.stop();stage='ready';idx=-1;resetControls();draw();$('headline').textContent='Preflight Interior';$('cue').textContent='Ready to begin. Start the audio flow from your kneeboard.';toast('Session reset')});$('verify').addEventListener('click',()=>{verification++;if(verification>=items.length){stage='done';$('start').textContent='Repeat procedure';$('flow-banner-title').textContent='Checklist verified';$('flow-banner-detail').textContent=activeStartBranch==='cold'?'Preflight Interior complete. Next: Pre-Taxi Checklist.':'Preflight Interior complete. You can repeat the procedure.';$('flow-banner-btn').textContent='Close';$('flow-banner').style.display='block';cue()}else{const i=items[verification];$('cue').textContent=`Verify: ${i.name} — ${i.answer}`;speak(`${i.name}. ${i.answer}.`);$('progress').textContent=`Review ${verification+1} of ${items.length}`;document.querySelectorAll('#steps li').forEach((el,k)=>el.classList.toggle('current',k===verification))}});
 $('fold').addEventListener('click',()=>{$('kneeboard').classList.toggle('fold');$('fold').textContent=$('kneeboard').classList.contains('fold')?'▴':'▾'});
