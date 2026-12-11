@@ -1876,10 +1876,20 @@ function headline(){
   return{name:'',answer:'',voice:'',hint:''};
 }
 function progressInfo(){
+  /* totals come from the actual branch length: the cold start adds
+     BRANCH.cold items to the interior items (24 in all), the hot
+     start adds BRANCH.hot items (22 in all) — never the cold total
+     for a hot start */
   var total=S.steps.length, done=Math.min(S.idx,total);
+  if(S.module==='preflight'&&S.branch)
+    total=PRE.length+BRANCH[S.branch].length;
   if(S.stage==='ready')return{done:0,total:total,text:''};
-  if(S.stage==='decision')return{done:PRE.length,total:PRE.length+13,
-    text:'Item '+PRE.length+' of '+(PRE.length+13)+' (cold) / '+(PRE.length+11)+' (hot)'};
+  if(S.stage==='decision'){
+    var coldTotal=PRE.length+BRANCH.cold.length,
+        hotTotal=PRE.length+BRANCH.hot.length;
+    return{done:PRE.length,total:coldTotal,
+      text:'Item '+PRE.length+' · '+coldTotal+' items cold / '+hotTotal+' items hot'};
+  }
   if(S.stage==='verify')return{done:Math.min(S.verifyIdx,total),total:total,
     text:'Review '+Math.min(S.verifyIdx,total)+' of '+total};
   if(S.stage==='done')return{done:total,total:total,
