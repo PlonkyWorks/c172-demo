@@ -27,7 +27,52 @@ body.emergency-module #ipad-head{cursor:default}body.emergency-module #ipad-body
 body.emergency-module #viewport{z-index:2}body.emergency-module #glass{z-index:3}body.emergency-module #scene{background:linear-gradient(#6b91a4 0%,#94acb5 23%,#465c56 46%,#222b2a 100%)}
 body.emergency-module #cockpit .usable{cursor:pointer}#takeoff-runway .stripe{transition:transform .08s linear}#takeoff-alert{color:#ffce7c;font-weight:800}#takeoff-status{color:#85e2b4;font-weight:700}
 @media(max-width:800px){body.emergency-module #kneeboard{width:55vw;height:49vh;left:8px;bottom:8px}#takeoff-hud{top:76px;font-size:12px}#takeoff-controls{width:41vw;bottom:7px;right:7px}#takeoff-controls button{font-size:12px;padding:9px}#takeoff-runway{height:40%}}
-</style></head><body><section id="welcome" role="dialog" aria-modal="true" aria-labelledby="welcome-title"><div id="welcome-card"><a href="index.html" style="color:#9ed6f5;display:inline-block;margin-bottom:13px;text-decoration:none;font-size:14px">← All training flows</a><div id="welcome-kicker">✈ Interactive Aviation Training Concept</div><h1 id="welcome-title">Cessna 172S</h1><h2>Preflight Interior</h2><p>Take the pilot's seat, follow the spoken flow, operate the cockpit controls and finish by checking the electronic kneeboard.</p><p><strong>Listen → Do → Verify → Repeat.</strong></p><div id="welcome-note">Early interactive browser prototype · Stylized analog cockpit and simulated controls · Not an FAA-approved training device or an operational checklist. Procedures must be verified against the aircraft's approved POH and school checklist before flight.</div><button id="begin-demo" type="button">Start Demo →</button></div></section><div id="decision-modal" role="dialog" aria-modal="true" aria-labelledby="decision-title"><div id="decision-card"><div style="font-size:12px;letter-spacing:.12em;color:#b3d9ec">OIL TEMPERATURE · ENGINE START</div><h2 id="decision-title">Select engine-start condition</h2><p id="decision-description">Inspect the oil temperature indication, then select the appropriate condition.</p><div style="display:grid;gap:12px;margin:18px 0"><button id="choose-cold" type="button">COLD ENGINE — Oil temperature below green arc</button><button id="choose-hot" type="button">HOT ENGINE START — Oil temperature in green arc</button></div><p class="decision-note">Training selection only. Refer to the aircraft-specific approved checklist before flight.</p></div></div><div id="scene"><div id="viewport"><svg id="cockpit" viewBox="0 0 1800 1290" xmlns="http://www.w3.org/2000/svg"></svg><script>
+</style><script id="p24-recorded-voice-engine">
+(function(){
+ 'use strict';
+ // Recorded scripts: add {spoken text : audio/recording.mp3} to this object.
+ // Exact matches are case / punctuation / whitespace independent except punctuation is removed.
+ const normalize=s=>String(s||'').toLowerCase().replace(/[‘’“”]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+ const recordings={
+   // Example: 'Get ready to fly. This is ...': 'audio/preflight-intro.mp3'
+ };
+ let playing=null, utterance=null, requestId=0;
+ const key=s=>normalize(s);
+ const resolved=new Map(Object.entries(recordings).map(([text,path])=>[key(text),path]));
+ window.P24Recorded={
+  add(text,path){resolved.set(key(text),path)},
+  stop(){requestId++;if(playing){playing.pause();playing.removeAttribute('src');playing=null}try{window.speechSynthesis?.cancel()}catch(e){};utterance=null},
+  say(text,done){
+   this.stop();const id=requestId;const finish=()=>{if(id===requestId && typeof done==='function')done()};
+   const path=resolved.get(key(text));
+   if(path){const a=new Audio(path);playing=a;a.preload='auto';a.onended=finish;
+     a.onerror=()=>{if(playing===a){playing=null;fallback()}};
+     a.play().catch(()=>{if(playing===a){playing=null;fallback()}});
+     return;
+   }
+   fallback();
+   function fallback(){
+    // Unrecorded lines continue to use browser speech until their MP3s are supplied.
+    if(!window.speechSynthesis||!window.SpeechSynthesisUtterance){finish();return}
+    try{const clean=typeof pronunciationText==='function'?pronunciationText(text):String(text);
+      const u=window.P24Voice?.utterance ? window.P24Voice.utterance(clean):new SpeechSynthesisUtterance(clean);
+      utterance=u;u.onend=finish;u.onerror=finish;window.speechSynthesis.speak(u);
+    }catch(e){finish()}
+   }
+  },
+  playReference(){this.stop();const a=new Audio('audio/reference-power-loss-on-takeoff.mp3');playing=a;a.play().catch(()=>{})},
+  list(){return [...resolved.entries()]}
+ };
+ // All playback is routed through this engine; the shared cockpit and lessons stay unchanged.
+ document.addEventListener('DOMContentLoaded',()=>{
+   const trigger=document.getElementById('p24-voice-trigger');if(!trigger)return;
+   const btn=document.createElement('button');btn.type='button';btn.textContent='▶ Play your voice reference';btn.id='p24-reference-preview';
+   btn.style.cssText='margin-top:10px;padding:9px 12px;background:#16699d;color:white;border:1px solid #65c4ed;border-radius:8px;cursor:pointer';
+   btn.addEventListener('click',()=>window.P24Recorded.playReference());
+   document.getElementById('p24-voice-panel')?.appendChild(btn);
+ });
+})();
+</script></head><body><section id="welcome" role="dialog" aria-modal="true" aria-labelledby="welcome-title"><div id="welcome-card"><a href="index.html" style="color:#9ed6f5;display:inline-block;margin-bottom:13px;text-decoration:none;font-size:14px">← All training flows</a><div id="welcome-kicker">✈ Interactive Aviation Training Concept</div><h1 id="welcome-title">Cessna 172S</h1><h2>Preflight Interior</h2><p>Take the pilot's seat, follow the spoken flow, operate the cockpit controls and finish by checking the electronic kneeboard.</p><p><strong>Listen → Do → Verify → Repeat.</strong></p><div id="welcome-note">Early interactive browser prototype · Stylized analog cockpit and simulated controls · Not an FAA-approved training device or an operational checklist. Procedures must be verified against the aircraft's approved POH and school checklist before flight.</div><button id="begin-demo" type="button">Start Demo →</button></div></section><div id="decision-modal" role="dialog" aria-modal="true" aria-labelledby="decision-title"><div id="decision-card"><div style="font-size:12px;letter-spacing:.12em;color:#b3d9ec">OIL TEMPERATURE · ENGINE START</div><h2 id="decision-title">Select engine-start condition</h2><p id="decision-description">Inspect the oil temperature indication, then select the appropriate condition.</p><div style="display:grid;gap:12px;margin:18px 0"><button id="choose-cold" type="button">COLD ENGINE — Oil temperature below green arc</button><button id="choose-hot" type="button">HOT ENGINE START — Oil temperature in green arc</button></div><p class="decision-note">Training selection only. Refer to the aircraft-specific approved checklist before flight.</p></div></div><div id="scene"><div id="viewport"><svg id="cockpit" viewBox="0 0 1800 1290" xmlns="http://www.w3.org/2000/svg"></svg><script>
 /* C172SP pilot-view cockpit art. Original vector illustration (not traced from any poster).
    Layout follows the standard analog Cessna 172SP panel: six-pack, engine cluster, nav heads,
    KMA-26 / GNS-430 / KX-155 x2 / KT-76C / KR-87 stack, switch panel, pedestal.
@@ -300,10 +345,10 @@ function panel() {
   s += at(130, 770, `<rect x="-17" y="-22" width="34" height="46" rx="3" fill="#0c0d0e" stroke="#5a5c60"/><text y="-28" font-size="5" font-weight="700" fill="#e8eae6" text-anchor="middle">MASTER</text><text x="-19" y="-12" font-size="4" fill="#e8eae6" text-anchor="end">ON</text><g data-n="bat" transform="translate(0 0)"><rect x="-14" y="-17" width="13" height="36" rx="3" fill="#d22a2a" stroke="#6d1515" stroke-width=".8"/><rect x="-12" y="-15" width="9" height="14" rx="2" fill="#e84a4a"/></g><g data-n="alt" transform="translate(0 0)"><rect x="1" y="-17" width="13" height="36" rx="3" fill="#d22a2a" stroke="#6d1515" stroke-width=".8"/><rect x="3" y="-15" width="9" height="14" rx="2" fill="#e84a4a"/></g><text x="-7.5" y="30" font-size="4" font-weight="700" fill="#e8eae6" text-anchor="middle">ALT</text><text x="7.5" y="30" font-size="4" font-weight="700" fill="#e8eae6" text-anchor="middle">BAT</text>`, 'id="masterControl" class="usable" data-control="master" data-ps="bat"');
   /* toggles */
   s += toggle(167, 790, 'fuelPump', 'FUEL', '') + tx(167, 810, 'PUMP', 4.3, '#eceeeb', 'font-weight="700"');
-  s += toggle(200, 790, 'landLt', 'LAND') + toggle(233, 790, 'taxiLt', 'TAXI');
-  s += toggle(267, 790, 'navLt', 'NAV', 'id="navControl" class="usable" data-control="nav"');
-  s += toggle(300, 790, 'bcnStrobe', 'BCN/STROBE', 'id="beaconControl" class="usable" data-control="beacon"');
-  s += toggle(333, 790, 'pitotHeat', 'PITOT') + tx(333, 810, 'HEAT', 4.3, '#eceeeb', 'font-weight="700"');
+  s += toggle(195, 790, 'landLt', 'LAND') + toggle(223, 790, 'taxiLt', 'TAXI');
+  s += toggle(251, 790, 'navLt', 'NAV', 'id="navControl" class="usable" data-control="nav"');
+  s += toggle(279, 790, 'bcnStrobe', 'BCN', 'id="beaconControl" class="usable" data-control="beacon"') + toggle(307, 790, 'strobeLt', 'STROBE');
+  s += toggle(335, 790, 'pitotHeat', 'PITOT') + tx(335, 810, 'HEAT', 4.3, '#eceeeb', 'font-weight="700"');
   
   [['cb_cabinPwr', 'CABIN/LTS PWR', 15, 170], ['cb_flap', 'FLAP', 10, 198], ['cb_inst', 'INST', 5, 221], ['cb_avn1', 'AVN BUS 1', 15, 247], ['cb_avn2', 'AVN BUS 2', 15, 273], ['cb_turn', 'TURN COORD', 5, 301], ['cb_instLt', 'INST LTS', 5, 329]].forEach(([id, l, a, x]) => s += cb(x, 764, id, l, a));
   /* avionics master rocker */
@@ -316,7 +361,7 @@ function panel() {
   s += at(602, 777, `<rect x="-9" y="-26" width="18" height="56" rx="6" fill="#0c0d0e" stroke="#4b4d50"/><g data-n="mixture" transform="translate(0 0)"><rect x="-3" y="-4" width="6" height="40" fill="#bdbebc"/><circle cy="-4" r="16" fill="#c4161a" stroke="#6d0c0f" stroke-width="1.6"/><circle cy="-4" r="11" fill="#e0242a" stroke="#8d1217" stroke-width=".6"/></g>` + tx(0, -34, 'MIXTURE', 4.6, '#e8eae6', 'font-weight="700"') + tx(0, -29, 'PULL LEAN', 3.2, '#d9dad6'), 'id="mixtureControl" class="usable" data-control="mixture" data-ps="mixture"');
   s += at(565, 810, `<rect x="-14" y="-8" width="28" height="14" rx="2" fill="#17181a" stroke="#555"/><circle id="staticKnob" cy="-1" r="4.6" fill="#b01618" stroke="#e2d0d0" stroke-width=".8"/><text y="12" font-size="3.4" fill="#e8eae6" text-anchor="middle">ALT STATIC AIR · PULL ON</text><rect x="-30" y="-14" width="60" height="30" fill="#fff" fill-opacity=".001"/>`, 'id="staticControl" class="usable" data-control="static" role="button" tabindex="0" aria-label="Alternate static valve, press and hold" data-ps="altStatic"');
   /* flaps */
-  s += `<g data-ps="flaps"><rect x="648" y="738" width="47" height="76" rx="2" fill="#17181a" stroke="#4d4f53"/><text x="651" y="743" font-size="3.8" font-weight="700" fill="#e8eae6">WING FLAPS</text><rect x="654" y="746" width="9" height="46" fill="#0a0a0b" stroke="#555" stroke-width=".4"/><rect x="665" y="747" width="9" height="11" fill="#2d89d8"/><rect x="665" y="760" width="9" height="11" fill="#2d89d8" opacity=".75"/><rect x="665" y="773" width="9" height="11" fill="#2d89d8" opacity=".6"/><rect x="665" y="786" width="9" height="11" fill="#2d89d8" opacity=".5"/><text x="669.5" y="752.5" font-size="3.5" fill="#fff" text-anchor="middle">UP</text><text x="669.5" y="765.5" font-size="3.5" fill="#fff" text-anchor="middle">10°</text><text x="669.5" y="778.5" font-size="3.5" fill="#fff" text-anchor="middle">20°</text><text x="669.5" y="791.5" font-size="3.2" fill="#fff" text-anchor="middle">FULL</text><path d="M658.5 750 V792" stroke="#555" stroke-width="2"/><g data-n="flaps" transform="translate(0 0)"><rect x="651" y="745" width="16" height="9" rx="2.5" fill="#f2f2ee" stroke="#666" stroke-width=".6"/><rect x="655" y="747" width="8" height="5" rx="1.5" fill="#dadad6"/></g></g>`;
+  s += `<g data-ps="flaps"><rect x="648" y="738" width="47" height="76" rx="2" fill="#17181a" stroke="#4d4f53"/><text x="651" y="743" font-size="3.8" font-weight="700" fill="#e8eae6">WING FLAPS</text><rect x="668" y="748" width="9" height="48" fill="#0a0a0b" stroke="#555" stroke-width=".4"/><text x="664" y="754" font-size="3.8" font-weight="700" fill="#e8eae6" text-anchor="end">UP</text><text x="664" y="767" font-size="3.8" font-weight="700" fill="#e8eae6" text-anchor="end">10°</text><text x="664" y="780" font-size="3.8" font-weight="700" fill="#e8eae6" text-anchor="end">20°</text><text x="664" y="793" font-size="3.5" font-weight="700" fill="#e8eae6" text-anchor="end">FULL</text><g data-n="flaps" transform="translate(0 0)"><path d="M665 749 L682 749 L678 759 L669 759 Z" fill="#f2f2ee" stroke="#666" stroke-width=".6"/><rect x="669" y="751" width="9" height="4" rx="1.5" fill="#dadad6"/></g></g>`;
   s += pull(716, 757, 'cabinAir', 'CABIN AIR', 'PULL ON') + pull(716, 802, 'cabinHeat', 'CABIN HEAT', 'PULL ON');
   return s;
 }
@@ -336,10 +381,10 @@ function lower() {
   s += `<g data-ps="auxAudio"><circle cx="843" cy="1110" r="9" fill="#0a0a0a" stroke="#6a6c70" stroke-width="2"/><circle cx="843" cy="1110" r="3.2" fill="#2a2b2d"/><text x="843" y="1086" font-size="7.5" fill="#eaece8" text-anchor="middle" font-weight="700">AUX</text><text x="843" y="1094" font-size="7.5" fill="#eaece8" text-anchor="middle" font-weight="700">AUDIO IN</text></g><circle cx="906" cy="1132" r="12" fill="#0a0a0a" stroke="#6a6c70" stroke-width="2"/><circle cx="906" cy="1132" r="5.5" fill="#222325"/><text x="906" y="1152" font-size="7.5" fill="#eaece8" text-anchor="middle" font-weight="700">POWER OUTLET</text>`;
   /* fuel selector placard */
   s += `<path d="M744 1164 H1056 L1074 1240 H726Z" fill="#050505" stroke="#2a2b2d"/>`;
-  s += `<g id="fuelControl" class="usable" data-control="fuel" data-ps="fuelSel" role="button" tabindex="0" aria-label="Fuel selector"><rect x="730" y="1164" width="340" height="76" fill="#fff" fill-opacity=".001"/><text x="782" y="1176" font-size="8" font-weight="700" fill="#eee" text-anchor="middle">TAKEOFF</text><text x="782" y="1185" font-size="8" font-weight="700" fill="#eee" text-anchor="middle">LANDING</text><text x="900" y="1175" font-size="8" font-weight="700" fill="#eee" text-anchor="middle">BOTH</text><text x="900" y="1184" font-size="7.5" font-weight="700" fill="#eee" text-anchor="middle">53 gal.</text><text x="1018" y="1176" font-size="8" font-weight="700" fill="#eee" text-anchor="middle">ALL FLIGHTS</text><text x="1018" y="1185" font-size="8" font-weight="700" fill="#eee" text-anchor="middle">ATTITUDES</text><text x="962" y="1204" font-size="7.5" font-weight="700" fill="#eee" text-anchor="start">FUEL</text><text x="962" y="1212" font-size="7.5" font-weight="700" fill="#eee" text-anchor="start">SELECTOR</text><text x="772" y="1216" font-size="6.5" font-weight="700" fill="#eee" text-anchor="middle">LEFT</text><text x="772" y="1224" font-size="6.5" font-weight="700" fill="#eee" text-anchor="middle">26.5 gal.</text><text x="772" y="1232" font-size="5.2" font-weight="700" fill="#eee" text-anchor="middle">LEVEL FLIGHT ONLY</text><g transform="translate(900 1218)"><path id="fuelNeedle" d="M-4 0 V-17 L-9 -17 L0 -28 L9 -17 L4 -17 V0Z" fill="#e8e8e2" stroke="#8d8d88" stroke-width=".8" transform="rotate(-60)"/><circle r="5.5" fill="#cfcfca" stroke="#777"/></g><path d="M845 1218 H955" stroke="#d8d8d3" stroke-width="2.5"/><path d="M900 1218 V1190" stroke="#d8d8d3" stroke-width="2.5"/></g>`;
+  s += `<g id="fuelControl" class="usable" data-control="fuel" data-ps="fuelSel" role="button" tabindex="0" aria-label="Fuel selector"><rect x="730" y="1164" width="340" height="76" fill="#fff" fill-opacity=".001"/><text x="782" y="1176" font-size="8" font-weight="700" fill="#eee" text-anchor="middle">TAKEOFF</text><text x="782" y="1185" font-size="8" font-weight="700" fill="#eee" text-anchor="middle">LANDING</text><text x="900" y="1172" font-size="7.5" font-weight="700" fill="#eee" text-anchor="middle">BOTH · 53 gal.</text><text x="1018" y="1176" font-size="8" font-weight="700" fill="#eee" text-anchor="middle">ALL FLIGHTS</text><text x="1018" y="1185" font-size="8" font-weight="700" fill="#eee" text-anchor="middle">ATTITUDES</text><text x="962" y="1204" font-size="7.5" font-weight="700" fill="#eee" text-anchor="start">FUEL</text><text x="962" y="1212" font-size="7.5" font-weight="700" fill="#eee" text-anchor="start">SELECTOR</text><text x="772" y="1216" font-size="6.5" font-weight="700" fill="#eee" text-anchor="middle">LEFT</text><text x="772" y="1224" font-size="6.5" font-weight="700" fill="#eee" text-anchor="middle">26.5 gal.</text><text x="772" y="1232" font-size="5.2" font-weight="700" fill="#eee" text-anchor="middle">LEVEL FLIGHT ONLY</text><path d="M874 1203 A30 30 0 0 1 926 1203" fill="none" stroke="#d8d8d3" stroke-width="1.5" opacity=".65"/><g transform="translate(900 1218)"><path id="fuelNeedle" d="M-10 6 L-10 -18 Q-10 -30 0 -30 Q10 -30 10 -18 L10 6 Q10 12 0 12 Q-10 12 -10 6 Z" fill="#e8e8e2" stroke="#8d8d88" stroke-width=".8" transform="rotate(-60)"/><circle cx="0" cy="-14" r="3" fill="#222"/><circle r="6.5" fill="#cfcfca" stroke="#777"/></g></g>`;
   s += `<text x="1048" y="1216" font-size="6.5" font-weight="700" fill="#eee" text-anchor="middle">RIGHT</text><text x="1048" y="1224" font-size="6.5" font-weight="700" fill="#eee" text-anchor="middle">26.5 gal.</text><text x="1048" y="1232" font-size="5.2" font-weight="700" fill="#eee" text-anchor="middle">LEVEL FLIGHT ONLY</text>`;
-  /* parking brake pull handle */
-  s += `<g id="brakeControl" class="usable" data-control="brake" data-ps="parkBrake" transform="translate(600 925)"><rect x="-70" y="-30" width="140" height="64" rx="8" fill="#17181a" stroke="#4d4f53" stroke-width="2"/><rect x="-50" y="-6" width="100" height="12" rx="6" fill="#0b0c0d" stroke="#3a3c3f"/><rect id="brakeHandle" x="-52" y="-12" width="58" height="24" rx="12" fill="#c2161a" stroke="#6d0c0f" stroke-width="2"/><text y="-40" text-anchor="middle" font-size="10" font-weight="700" fill="#eaece8">PARKING BRAKE</text><text y="27" text-anchor="middle" font-size="8" fill="#cfd0cc" opacity=".9">PULL · TURN · SET</text></g>`;
+  /* parking brake: black lever hanging down from under the panel, between the pilot's knees. Real C172: pull the lever out (down, toward you) to set, push it in to release. No turning. */
+  s += `<g id="brakeControl" class="usable" data-control="brake" data-ps="parkBrake" transform="translate(410 860)"><rect x="-26" y="-10" width="52" height="18" rx="4" fill="#17181a" stroke="#4d4f53" stroke-width="2"/><g id="brakeHandle" transform="translate(0 0)"><rect x="-17" y="-2" width="34" height="13" rx="6.5" fill="#0d0e0f" stroke="#3a3c3f" stroke-width="1.5"/><rect x="-6" y="8" width="12" height="92" rx="6" fill="#0d0e0f" stroke="#3a3c3f" stroke-width="1.5"/><rect x="-9" y="86" width="18" height="15" rx="6" fill="#17181a" stroke="#3a3c3f" stroke-width="1.5"/></g><text x="-24" y="34" font-size="9" font-weight="700" fill="#eaece8" text-anchor="end">PARKING</text><text x="-24" y="45" font-size="9" font-weight="700" fill="#eaece8" text-anchor="end">BRAKE</text><text x="-24" y="60" font-size="7.5" fill="#cfd0cc" opacity=".9" text-anchor="end">PULL TO SET</text></g>`;
   /* seat adjust bar (left seat) */
   s += `<g id="seatControl" class="usable" data-control="seat" data-ps="seatAdj" transform="translate(300 1218)"><rect x="-96" y="-18" width="192" height="26" rx="10" fill="#222426" stroke="#8d8e90" stroke-width="2"/><path d="M-60 -5H62" stroke="#e8b453" stroke-width="7" stroke-linecap="round"/><text y="-28" text-anchor="middle" font-size="10" font-weight="700" fill="#eaece8">SEAT ADJUST</text></g>`;
   return s;
@@ -432,7 +477,7 @@ def({ id: 'keyIn', label: 'Ignition key inserted', group: G.sw, type: 'bool', de
 sw('landLt', 'Landing light', G.lt, () => PS.refreshPower());
 sw('taxiLt', 'Taxi light', G.lt, () => PS.refreshPower());
 sw('navLt', 'Navigation lights', G.lt, () => PS.refreshPower());
-sw('bcnStrobe', 'Beacon / strobe', G.lt, () => PS.refreshPower());
+sw('bcnStrobe', 'Beacon', G.lt, () => PS.refreshPower()); sw('strobeLt', 'Strobe light', G.lt, () => PS.refreshPower());
 sw('pitotHeat', 'Pitot heat', G.lt);
 num('radioLt', 'Radio lights (knob)', G.lt, 0, 100, 5, 0, { fn: rot(v => -135 + v * 2.7) });
 num('panelLt', 'Panel lights (knob)', G.lt, 0, 100, 5, 0, { fn: (v, els) => { rot(x => -135 + x * 2.7)(v, els); PS.refreshScene(); } });
@@ -442,7 +487,7 @@ choice('flaps', 'Flap lever', G.eng, ['UP', '10', '20', '30'], 'UP', { fn: tr(v 
 num('throttle', 'Throttle (% open · 0 = idle/out)', G.eng, 0, 100, 5, 0, { fn: tr(v => [0, (1 - v / 100) * 14]) });
 num('mixture', 'Mixture (% · 100 = full rich/in)', G.eng, 0, 100, 5, 100, { fn: tr(v => [0, (1 - v / 100) * 14]) });
 num('trim', 'Elevator trim (−100 down … +100 up)', G.eng, -100, 100, 5, 0, { fn: (v, els) => { els.forEach(e => { if (e.getAttribute('data-n') === 'trimInd') e.setAttribute('transform', `translate(0 ${-v * .55})`); else e.setAttribute('transform', `translate(0 ${-(v * .2 % 10.4)})`); }); }, sel: ['trimInd', 'trimRibs'] });
-sw('parkBrake', 'Parking brake set', G.eng).fn = v => { const h = document.getElementById('brakeHandle'); if (h) h.setAttribute('x', v ? '-4' : '-52'); };
+sw('parkBrake', 'Parking brake set', G.eng).fn = v => { const h = document.getElementById('brakeHandle'); if (h) h.setAttribute('transform', `translate(0 ${v ? 14 : 0})`); };
 sw('seatAdj', 'Seat adjusted & locked', G.eng).fn = v => { const g = document.getElementById('seatControl'); if (g) g.setAttribute('transform', `translate(${v ? 317 : 300} 1218)`); };
 choice('fuelSel', 'Fuel selector', G.eng, ['LEFT', 'BOTH', 'RIGHT'], 'LEFT', { fn: v => { const n = document.getElementById('fuelNeedle'); if (n) n.setAttribute('transform', `rotate(${{ LEFT: -60, BOTH: 0, RIGHT: 60 }[v]})`); } });
 sw('fuelShutoff', 'Fuel shutoff pulled OFF', G.eng).fn = (v, els) => els.forEach(e => e.setAttribute('transform', `translate(0 ${v ? 9 : 0})`));
@@ -555,7 +600,7 @@ const PS = window.PS = {
     fxSet('taxi', this.get('taxiLt') && live(), false);
     fxSet('nav', this.get('navLt') && live(), false);
     fxSet('beacon', this.get('bcnStrobe') && live(), true);
-    fxSet('strobe', this.get('bcnStrobe') && live(), true);
+    fxSet('strobe', this.get('strobeLt') && live(), true);
     const r = this.get('xpdrMode'); $q('[data-n="xpdrAltLamp"]').forEach(e => e.setAttribute('opacity', r === 'ALT' && this.avionics() ? 1 : 0));
   },
   refreshScene() {
@@ -726,7 +771,7 @@ document.addEventListener('pointerdown', pick, true); document.addEventListener(
 <script>
 (()=>{'use strict';
 const $=id=>document.getElementById(id);
-const defaultItems=[{"name":"Passenger briefing","answer":"Seatbelts, exits, communication, motion sickness and traffic lookout","control":null,"voice":"Start with the passenger briefing. Explain seatbelts, exits, communications, motion sickness, and looking for traffic."},{"name":"Parking brake","answer":"SET","control":"brake","voice":"Parking brake. Set."},{"name":"Seat","answer":"ADJUSTED","control":"seat","voice":"Seat. Adjust and secure."},{"name":"Alternate Static","answer":"PULL / CHECK / RETURN","control":"static","voice":"Check the alternate static. Pull it out and observe the altimeter for a slight jump in altitude indication. Return the valve to its normal position."},{"name":"Oil Temp - Hot or Cold Engine Start","answer":"INSPECT — CHOOSE START CONDITION","control":"oiltemp","voice":"Check the oil temperature gauge. If the oil temperature is in the green arc, proceed with the hot-engine start checklist. If the oil temperature is below the green arc, proceed with the cold-engine start."},{"name":"Master switch","answer":"ON","control":"master","voice":"Master switch. On."},{"name":"Beacon","answer":"ON","control":"beacon","voice":"Beacon. On."},{"name":"Navigation lights","answer":"ON, if required by school procedure","control":"nav","voice":"Navigation lights. On for this training flow."},{"name":"Circuit breakers","answer":"IN / CHECKED — click breaker panel to visually confirm","control":"breakers","voice":"Circuit breakers. Visually check that they are in. Click the breaker panel to acknowledge the inspection."},{"name":"Fuel selector","answer":"BOTH","control":"fuel","voice":"Fuel selector. Select both."},{"name":"Ignition key","answer":"INSERTED; DO NOT TURN","control":"key","voice":"Insert the ig nition key. Do not turn it."}];
+const defaultItems=[{"name":"Passenger briefing","answer":"Seatbelts, exits, communication, motion sickness and traffic lookout","control":null,"voice":"First, the passenger briefing. Confirm seat belts and shoulder harnesses, the exit procedure, cockpit communication expectations, motion sickness, and traffic lookout."},{"name":"Parking brake","answer":"SET","control":"brake","voice":"Set the parking brake, and confirm it holds before you continue."},{"name":"Seat","answer":"ADJUSTED","control":"seat","voice":"Adjust your seat so you can reach the controls comfortably, then confirm it is locked in position."},{"name":"Alternate Static","answer":"PULL / CHECK / RETURN","control":"static","voice":"Check the alternate static valve. Pull it out and watch the altimeter for a slight jump in altitude. Then return it to its normal position."},{"name":"Oil Temp - Hot or Cold Engine Start","answer":"INSPECT — CHOOSE START CONDITION","control":"oiltemp","voice":"Check the oil temperature gauge. In the green arc means a hot-engine start. Below it means a cold-engine start."},{"name":"Master switch","answer":"ON","control":"master","voice":"Power on the master switch. Confirm the electrical system is powered."},{"name":"Beacon","answer":"ON","control":"beacon","voice":"Turn the beacon on."},{"name":"Navigation lights","answer":"ON, if required by school procedure","control":"nav","voice":"Switch the navigation lights on for this training flow."},{"name":"Circuit breakers","answer":"IN / CHECKED — click breaker panel to visually confirm","control":"breakers","voice":"Visually check that the circuit breakers are in. Click the panel to confirm your inspection."},{"name":"Fuel selector","answer":"BOTH","control":"fuel","voice":"Set the fuel selector to Both, and confirm the selection."},{"name":"Ignition key","answer":"INSERTED; DO NOT TURN","control":"key","voice":"Insert the ignition key. Do not turn it yet."}];
 // These are demonstration steps based on the supplied Tally draft, not an approved operational checklist.
 const STORAGE_KEY='n796sp_studio_project_v06_branch_v1';
 const BRIEF_KEY='n796sp_passenger_brief_v1';
@@ -748,12 +793,39 @@ let items=defaultItems.map(s=>({...s}));
 function repairSpecialSteps(){for(const item of items){if(/alternate static/i.test(item.name))item.control='static';if(/oil temp.*hot or cold/i.test(item.name))item.control='oiltemp';}}
 repairSpecialSteps();
 const engineStartSteps={"cold": [["Mixture", "FULL RICH"], ["Throttle", "CRACKED"], ["Fuel pump", "ON (3–5 gallons per hour), then OFF"], ["Mixture", "LEAN"], ["Check surroundings", "CLEAR"], ["Callout", "CLEAR PROP"], ["Starter", "Engage, maximum 10 seconds"], ["Mixture", "Gradually RICH to FULL"], ["Oil pressure", "GREEN"], ["Throttle", "1200 RPM"], ["Mixture", "Lean for maximum RPM"], ["Throttle", "900 RPM"], ["Avionics", "ON"], ["Headset noise cancelling", "CHECK"]], "hot": [["Throttle", "CRACKED"], ["Check surroundings", "CLEAR"], ["Callout", "CLEAR PROP"], ["Starter", "Engage, maximum 10 seconds"], ["Mixture", "Gradually RICH to FULL"], ["Oil pressure", "GREEN"], ["Throttle", "1200 RPM"], ["Mixture", "Lean for maximum RPM"], ["Throttle", "900 RPM"], ["Avionics", "ON"], ["Headset noise cancelling", "CHECK"]]};
+const BRANCH_VOICE={
+'cold|Mixture|FULL RICH':'Set the mixture to full rich.',
+'cold|Throttle|CRACKED':'Crack the throttle open slightly.',
+'cold|Fuel pump|ON (3\u20135 gallons per hour), then OFF':'Switch the fuel pump on. Confirm flow of three to five gallons per hour, then switch it off.',
+'cold|Mixture|LEAN':'Lean it.',
+'cold|Check surroundings|CHECK':'Check your surroundings for people and obstacles.',
+'cold|Callout|Shout \u201cCLEAR PROP!\u201d':'Call out, clear prop, loudly, and make sure no one is nearby.',
+'cold|Starter|Turn key; engage (maximum 10 seconds)':'Turn the key, and engage the starter for no more than ten seconds.',
+'cold|Mixture|Gradually RICH to FULL':'Move it gradually to full rich.',
+'cold|Oil pressure|GREEN':'Confirm oil pressure is in the green.',
+'cold|Throttle|1200 RPM':'Set the throttle to one thousand two hundred RPM.',
+'cold|Mixture|Lean for maximum RPM':'Lean it for maximum RPM.',
+'cold|Throttle|900 RPM':'Ease the throttle back to nine hundred RPM.',
+'cold|Avionics|ON':'Switch the avionics on.',
+'hot|Throttle|CRACKED':'Crack the throttle open slightly.',
+'hot|Check surroundings|CLEAR':'Confirm the area around the aircraft is clear.',
+'hot|Callout|CLEAR PROP':'Call out, clear prop, loudly, and make sure no one is nearby.',
+'hot|Starter|Engage, maximum 10 seconds':'Engage the starter for no more than ten seconds.',
+'hot|Mixture|Gradually RICH to FULL':'Move it gradually to full rich.',
+'hot|Oil pressure|GREEN':'Confirm oil pressure is in the green.',
+'hot|Throttle|1200 RPM':'Set the throttle to one thousand two hundred RPM.',
+'hot|Mixture|Lean for maximum RPM':'Lean it for maximum RPM.',
+'hot|Throttle|900 RPM':'Ease the throttle back to nine hundred RPM.',
+'hot|Avionics|ON':'Switch the avionics on.',
+'hot|Headset noise cancelling|CHECK':'Confirm your headset noise cancelling is on and working.'
+};
+function branchVoice(choice,name,answer){return BRANCH_VOICE[choice+'|'+name+'|'+answer]||(name+'. '+answer+'.');}
 let activeStartBranch=null;
 function branchStep(item){return item&&item.engineBranch===true;}
 
 
 let introPending=false;
-const introText='Get ready to fly. This is the Cessna one seventy-two Flow Trainer, starting with the Preflight Interior Checklist. We will start with the passenger briefing.';
+const introText='Get ready to fly. This is the Cessna one seventy-two Flow Trainer, starting with the Preflight Interior Checklist.';
 let idx=-1,stage='ready',observer=false,audio=true,panX=0,panY=0,zoom=1,drag=false,lastX=0,lastY=0,moved=false,verification=0;
 const states={};
 let audioChanges={};let speechRate=.90;
@@ -762,18 +834,18 @@ const voiceFor=(i)=>audioChanges[i]??items[i].voice;
 const pronunciationText=(s)=>String(s).replace(/\bCessna\s+172\b/gi,'Cessna one seventy-two').replace(/\bignition\b/gi,'ig-nish-un');
 // Prefer a natural-sounding English voice when installed; otherwise use the system default.
 const selectNarrator=()=>{const voices=window.speechSynthesis?.getVoices()||[];const english=voices.filter(v=>/^en[-_]/i.test(v.lang));return english.find(v=>/Samantha|Ava|Allison|Zoe|Jenny|Aria|Natural|Enhanced|Premium/i.test(v.name))||english.find(v=>v.localService)||english[0]||null};
-const narrationUtterance=(s)=>{const u=new SpeechSynthesisUtterance(pronunciationText(s));u.rate=speechRate;u.pitch=1;u.lang='en-US';const v=selectNarrator();if(v)u.voice=v;return u};
-const speak=(s)=>{if(!audio || !window.speechSynthesis)return; speechSynthesis.cancel();speechSynthesis.speak(narrationUtterance(s))};
+const narrationUtterance=(s)=>window.P24Voice ? window.P24Voice.utterance(pronunciationText(s)) : (()=>{const u=new SpeechSynthesisUtterance(pronunciationText(s));u.rate=.88;u.lang='en-US';return u})();
+const speak=(s)=>{if(!audio)return;window.P24Recorded.say(pronunciationText(s))};
 const toast=(s)=>{const t=$('toast');t.textContent=s;t.classList.add('show');clearTimeout(window._toast);window._toast=setTimeout(()=>t.classList.remove('show'),2600)};
 const draw=()=>{const ol=$('steps');ol.innerHTML='';items.forEach((i,k)=>{const li=document.createElement('li');li.className=(k<idx?'done ':'')+(k===idx && stage==='flow'?'current':'');const num=document.createElement('span');num.className='num';num.textContent=k<idx?'✓':String(k+1);const content=document.createElement('div');const strong=document.createElement('strong');strong.textContent=i.name;const ans=document.createElement('span');ans.textContent=i.answer;content.append(strong,ans);li.append(num,content);ol.appendChild(li);if(k===idx && stage==='flow')li.scrollIntoView({block:'nearest'})}); document.querySelectorAll('.usable').forEach(el=>el.classList.toggle('hot',stage==='flow'&&idx>=0&&items[idx].control===el.dataset.control)); $('progress').textContent=stage==='flow'?`${Math.max(0,idx+1)} / ${items.length}`:stage==='verify'?`Review ${verification+1} of ${items.length}`:stage==='done'?'Complete':'Ready';$('start').style.display=stage==='ready'||stage==='done'?'':'none';$('verify').style.display=stage==='verify'?'':'none';$('verify').textContent=verification===items.length-1?'Finish review':'Verified →';$('phase').textContent=stage==='verify'?'Checklist verification':stage==='done'?'Session complete':'Flow · audio guided';};
-const cue=()=>{$('branch-continue').style.display='none';if(stage==='flow'&&idx>=0&&idx<items.length&&items[idx].scene)PS.applyScene(items[idx].scene);if(stage==='flow'&&idx<items.length){$('headline').textContent=`${idx+1} · ${items[idx].name}`;$('cue').textContent=items[idx].answer; if(!items[idx].name.toLowerCase().includes('passenger briefing'))speak(voiceFor(idx));if(!items[idx].control){if(branchStep(items[idx])){$('branch-continue').style.display='inline-block';}else if(items[idx].name.toLowerCase().includes('passenger briefing')){setTimeout(()=>openBriefing(),150)}else if(items[idx].control==='static'||items[idx].control==='oiltemp'){toast(items[idx].control==='static'?'Press and hold the ALT STATIC valve':'Inspect and click the OIL TEMP gauge to choose a start condition')}else{const current=items[idx];setTimeout(()=>{if(stage==='flow'&&items[idx]===current)advance()},5200)}}}else if(stage==='verify'){$('headline').textContent='Verify on your kneeboard';$('cue').textContent='Review each item and compare it with the cockpit. Use the verification button when satisfied.';speak(endings.flow)}else if(stage==='done'){$('headline').textContent='Preflight Interior complete';$('cue').textContent='Great. Run it again to build familiarity. This is a beta training demonstration, not a substitute for the approved checklist.';speak(endings.review)}draw()};
+const cue=()=>{$('branch-continue').style.display='none';if(stage==='flow'&&idx>=0&&idx<items.length&&items[idx].scene)PS.applyScene(items[idx].scene);if(stage==='flow'&&idx<items.length){$('headline').textContent=`${idx+1} · ${items[idx].name}`;$('cue').textContent=items[idx].answer; if(!items[idx].name.toLowerCase().includes('passenger briefing'))speak(voiceFor(idx));if(!items[idx].control){if(branchStep(items[idx])){$('branch-continue').style.display='inline-block';}else if(items[idx].name.toLowerCase().includes('passenger briefing')){setTimeout(()=>openBriefing(),150)}else if(items[idx].control==='static'||items[idx].control==='oiltemp'){toast(items[idx].control==='static'?'Press and hold the ALT STATIC valve':'Inspect and click the OIL TEMP gauge to choose a start condition')}else{const current=items[idx];setTimeout(()=>{if(stage==='flow'&&items[idx]===current)advance()},5200)}}}else if(stage==='verify'){$('headline').textContent='Verify on your kneeboard';$('cue').textContent='Review each item and compare it with the cockpit. Use the verification button when satisfied.';speak(endings.flow)}else if(stage==='done'){$('headline').textContent='Preflight Interior complete';$('cue').textContent='You have completed the Preflight Interior module. Run it again to build familiarity. This is a training demonstration, not a substitute for the approved checklist.';speak(endings.review)}draw()};
 const advance=()=>{idx++;if(idx>=items.length){stage='verify';verification=0;showFlowComplete()}else stage='flow';cue()};
 $('branch-continue').addEventListener('click',()=>{if(stage==='flow'&&branchStep(items[idx]))advance()});
 function showFlowComplete(){$('flow-banner-title').textContent='Flow complete';$('flow-banner-detail').textContent='Now check each item against your knee checklist.';$('flow-banner-btn').textContent='Begin checklist review';knee.classList.remove('hidden','fold');$('show-knee').textContent='Hide kneeboard';$('flow-banner').style.display='block';}
 $('flow-banner-btn').onclick=()=>{$('flow-banner').style.display='none';knee.classList.remove('hidden','fold');$('show-knee').textContent='Hide kneeboard';$('phase').scrollIntoView({block:'nearest'});};
 const start=()=>{repairSpecialSteps();items=items.filter(item=>!branchStep(item));activeStartBranch=null;selectedStartCondition=null;decisionModal.classList.remove('show');cancelStaticHold();$('flow-banner').style.display='none';closeBriefing();idx=0;stage='flow';verification=0;Object.keys(states).forEach(k=>delete states[k]);resetControls();draw();introPending=true;$('headline').textContent='Welcome to C172 FLOW TRAINER';$('cue').textContent=introText;toast('Audio-guided cockpit flow started');
   const finishIntro=()=>{if(!introPending)return;introPending=false;if(stage==='flow'&&idx===0){cue();setTimeout(()=>{if(stage==='flow'&&idx===0&&!briefOpen)openBriefing()},300)}};
-  if(audio&&window.speechSynthesis){speechSynthesis.cancel();const u=narrationUtterance(introText);u.onend=finishIntro;u.onerror=finishIntro;speechSynthesis.speak(u);setTimeout(finishIntro,12500)}else finishIntro();
+  if(audio){window.P24Recorded.say(introText,finishIntro);setTimeout(finishIntro,12500)}else finishIntro();
 };
 function updateControl(k){PS.controlState(k,!!states[k])}
 const resetControls=()=>{['brake','seat','master','beacon','nav','breakers','fuel','key'].forEach(k=>{states[k]=false});PS.resetToBaseline();const bc=$('breakersControl');if(bc)bc.setAttribute('data-inspected','false')};
@@ -792,10 +864,10 @@ let staticHoldTimer=null,staticHeld=false,selectedStartCondition=null;
 const decisionModal=$('decision-modal');
 function isStaticStep(){return stage==='flow'&&items[idx]?.control==='static'}
 function isOilStep(){return stage==='flow'&&items[idx]?.control==='oiltemp'}
-function openStartDecision(){if(!isOilStep()||observer)return;decisionModal.classList.add('show');speechSynthesis?.cancel();$('decision-description').textContent='Oil temperature inspected. Choose the condition observed on the gauge. Training draft: verify the aircraft-specific POH and flight-school checklist before use.';}
+function openStartDecision(){if(!isOilStep()||observer)return;decisionModal.classList.add('show');window.P24Recorded.stop();$('decision-description').textContent='Oil temperature inspected. Choose the condition observed on the gauge. Training draft: verify the aircraft-specific POH and flight-school checklist before use.';}
 function selectStartCondition(choice){if(!isOilStep()||observer)return;selectedStartCondition=choice;decisionModal.classList.remove('show');
   items=items.filter(item=>!branchStep(item));
-  const inserts=engineStartSteps[choice].map(([name,answer],n)=>({name:(choice==='cold'?'COLD':'HOT')+' START · '+name,answer,control:null,voice:name+'. '+answer+'.',engineBranch:true}));
+  const inserts=engineStartSteps[choice].map(([name,answer],n)=>({name:(choice==='cold'?'COLD':'HOT')+' START · '+name,answer,control:null,voice:branchVoice(choice,name,answer),engineBranch:true}));
   items.splice(idx+1,0,...inserts);activeStartBranch=choice;
   toast((choice==='hot'?'Hot':'Cold')+' start selected — '+inserts.length+' steps to review');PS.set('oilTemp',choice==='hot'?190:90,{record:false});toast(choice==='hot'?'Hot-engine start condition selected':'Cold-engine start condition selected');advance();}
 $('choose-cold').addEventListener('click',()=>selectStartCondition('cold'));
@@ -829,7 +901,7 @@ controls.forEach(el=>{
   });
 });
 $('begin-demo').addEventListener('click',()=>{$('welcome').classList.add('dismissed');$('start').click()});
-$('start').addEventListener('click',()=>{if(stage==='done'){$('start').textContent='Start audio flow'}start()});$('reset').addEventListener('click',()=>{$('flow-banner').style.display='none';closeBriefing();introPending=false;speechSynthesis?.cancel();stage='ready';idx=-1;resetControls();draw();$('headline').textContent='Preflight Interior';$('cue').textContent='Ready to begin. Start the audio flow from your kneeboard.';toast('Session reset')});$('verify').addEventListener('click',()=>{verification++;if(verification>=items.length){stage='done';$('start').textContent='Repeat procedure';$('flow-banner-title').textContent='Checklist verified';$('flow-banner-detail').textContent='Preflight Interior complete. You can repeat the procedure.';$('flow-banner-btn').textContent='Close';$('flow-banner').style.display='block';cue()}else{const i=items[verification];$('cue').textContent=`Verify: ${i.name} — ${i.answer}`;speak(`${i.name}. ${i.answer}.`);$('progress').textContent=`Review ${verification+1} of ${items.length}`;document.querySelectorAll('#steps li').forEach((el,k)=>el.classList.toggle('current',k===verification))}});
+$('start').addEventListener('click',()=>{if(stage==='done'){$('start').textContent='Start audio flow'}start()});$('reset').addEventListener('click',()=>{$('flow-banner').style.display='none';closeBriefing();introPending=false;window.P24Recorded.stop();stage='ready';idx=-1;resetControls();draw();$('headline').textContent='Preflight Interior';$('cue').textContent='Ready to begin. Start the audio flow from your kneeboard.';toast('Session reset')});$('verify').addEventListener('click',()=>{verification++;if(verification>=items.length){stage='done';$('start').textContent='Repeat procedure';$('flow-banner-title').textContent='Checklist verified';$('flow-banner-detail').textContent='Preflight Interior complete. You can repeat the procedure.';$('flow-banner-btn').textContent='Close';$('flow-banner').style.display='block';cue()}else{const i=items[verification];$('cue').textContent=`Verify: ${i.name} — ${i.answer}`;speak(`${i.name}. ${i.answer}.`);$('progress').textContent=`Review ${verification+1} of ${items.length}`;document.querySelectorAll('#steps li').forEach((el,k)=>el.classList.toggle('current',k===verification))}});
 $('fold').addEventListener('click',()=>{$('kneeboard').classList.toggle('fold');$('fold').textContent=$('kneeboard').classList.contains('fold')?'▴':'▾'});
 // Move the kneeboard by dragging its title/header. This panel stays above the cockpit,
 // but never captures clicks outside its own bounding rectangle.
@@ -838,7 +910,7 @@ kneeHead.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return
 kneeHead.addEventListener('pointermove',e=>{if(!kd)return;e.preventDefault();const x=kd.left+e.clientX-kd.x,y=kd.top+e.clientY-kd.y;const w=knee.getBoundingClientRect().width,h=knee.getBoundingClientRect().height;knee.style.left=Math.max(0,Math.min(window.innerWidth-w,x))+'px';knee.style.top=Math.max(0,Math.min(window.innerHeight-Math.min(h,70),y))+'px'});
 const dropKnee=()=>{kd=null;kneeHead.classList.remove('dragging')};kneeHead.addEventListener('pointerup',dropKnee);kneeHead.addEventListener('pointercancel',dropKnee);
 $('show-knee').addEventListener('click',()=>{knee.classList.toggle('hidden');$('show-knee').textContent=knee.classList.contains('hidden')?'Show kneeboard':'Hide kneeboard'});
-$('pilot').onclick=()=>{observer=false;$('pilot').classList.add('active');$('observe').classList.remove('active');toast('Pilot in Command — controls enabled')};$('observe').onclick=()=>{observer=true;$('observe').classList.add('active');$('pilot').classList.remove('active');toast('Observer — watch demonstration (pilot interactions disabled)')};$('sound').onclick=()=>{audio=!audio;$('sound').textContent=audio?'🔊 Audio on':'🔇 Audio off';if(!audio){speechSynthesis?.cancel();if(introPending){introPending=false;cue()}}};
+$('pilot').onclick=()=>{observer=false;$('pilot').classList.add('active');$('observe').classList.remove('active');toast('Pilot in Command — controls enabled')};$('observe').onclick=()=>{observer=true;$('observe').classList.add('active');$('pilot').classList.remove('active');toast('Observer — watch demonstration (pilot interactions disabled)')};$('sound').onclick=()=>{audio=!audio;$('sound').textContent=audio?'🔊 Audio on':'🔇 Audio off';if(!audio){window.P24Recorded.stop();if(introPending){introPending=false;cue()}}};
 const cockpit=$('cockpit');cockpit.addEventListener('pointerdown',e=>{if(e.target.closest('.usable'))return;drag=true;moved=false;lastX=e.clientX;lastY=e.clientY;cockpit.classList.add('dragging');cockpit.setPointerCapture(e.pointerId)});cockpit.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-lastX,dy=e.clientY-lastY;if(Math.abs(dx)+Math.abs(dy)>1)moved=true;panX=Math.max(-380,Math.min(380,panX+dx/zoom));panY=Math.max(-210,Math.min(155,panY+dy/zoom));lastX=e.clientX;lastY=e.clientY;apply()});cockpit.addEventListener('pointerup',()=>{drag=false;cockpit.classList.remove('dragging')});function apply(){const w=window.innerWidth,h=window.innerHeight;const s=Math.min(w/1800,h/1290)*zoom;const v=$('viewport');v.style.setProperty('--scale',s);v.style.setProperty('--panX',panX+'px');v.style.setProperty('--panY',panY+'px')};window.addEventListener('resize',apply);window.addEventListener('wheel',e=>{zoom=Math.max(.85,Math.min(1.9,zoom+(e.deltaY<0?.08:-.08)));apply()},{passive:true});$('center').onclick=()=>{panX=panY=0;zoom=1;apply()};
 
 // Passenger briefing script or existing MP3 recordings. No automatic completion while briefing.
@@ -851,7 +923,7 @@ const briefTopics=[
 ];
 const briefDefaults={
 seat:'Confirm seat belts and shoulder harnesses latch securely and release correctly. Some aircraft use a red push-button release, while others use a pull-away latch. Use at all times.',
-exit:'Add your aircraft-specific exit briefing script here in Creator Studio. The supplied Exit Procedure audio is available in Play pilot audio mode.',
+exit:'Lift the door lever to exit. Always walk behind the aircraft and stay clear of the propeller. Assume it may be live at all times.',
 radios:'Confirm cockpit communication expectations. During taxi, takeoff and landing, maintain a sterile cockpit and limit conversation to essential flight-related communications only.',
 motion:'If feeling nauseous, focus on a fixed point on the horizon, and open the cabin air vents for fresh airflow.\n\nIf symptoms persist, use the airsickness bags located under the yoke or in front of your seat.\n\nIf needed, briefly open the window for additional airflow, being mindful of passengers seated behind you.',
 traffic:'Actively scan outside and help spot traffic. If traffic is spotted, call it out using the clock position and altitude if known.'
@@ -887,7 +959,7 @@ function selectBriefMode(m){
   showBriefTopic();
   if(m==='audio')playFullBriefing();
 }
-function openBriefing(){if(!items[idx]?.name.toLowerCase().includes('passenger briefing'))return;briefOpen=true;speechSynthesis?.cancel();$('brief-modal').classList.add('show');briefIndex=0;selectBriefMode('read')}
+function openBriefing(){if(!items[idx]?.name.toLowerCase().includes('passenger briefing'))return;briefOpen=true;window.P24Recorded.stop();$('brief-modal').classList.add('show');briefIndex=0;selectBriefMode('read')}
 function closeBriefing(){briefOpen=false;briefAutoPlay=false;briefPlayer.pause();$('brief-modal').classList.remove('show')}
 $('brief-close').onclick=()=>{closeBriefing();toast('Briefing paused — reopen to continue');};
 $('brief-read').onclick=()=>selectBriefMode('read');$('brief-playmode').onclick=()=>selectBriefMode('audio');
@@ -1045,12 +1117,12 @@ function boot(){
  }
  function simulateGauge(id,v){try{if(PS&&PS.values){PS.values[id]=v; if(typeof PS.refresh==='function')PS.refresh();}}catch(e){}}
  function render(){ $('kt').textContent=Math.round(speed);$('rpm').textContent=Math.round(rpm);$('stepcount').textContent=index+'/5';const ol=$('steps');ol.innerHTML='';steps.forEach((step,i)=>{const li=document.createElement('li');li.className=i<index?'done':i===index&&mode==='check'?'current':'';li.innerHTML='<span class="num">'+(i<index?'✓':(i+1))+'</span><span><strong>'+step.text+'</strong>'+(i===index&&mode==='check'?'<small> · interact with cockpit</small>':'')+'</span>';ol.append(li)});$('progress').textContent=mode==='check'?index+' of 5 complete':mode==='done'?'Exercise complete':'Scenario running';$('pedal').disabled=mode!=='check'||index!==1;$('interaction-tip').textContent=mode==='check'?(steps[index]?.tip||''):mode==='done'?'Ground crew will tow the aircraft after it is secured.':'Observe the runway and cockpit.';}
- function say(s){$('takeoff-message').textContent=s}
+ function say(s){$('takeoff-message').textContent=s;if(window.P24Recorded&&window.P24Recorded.say)window.P24Recorded.say(s)}
  function audioStart(){try{audioCtx=new (window.AudioContext||window.webkitAudioContext)();osc=audioCtx.createOscillator();gain=audioCtx.createGain();osc.type='sawtooth';osc.frequency.value=72;gain.gain.value=.018;osc.connect(gain).connect(audioCtx.destination);osc.start()}catch(e){}}
  function audioUpdate(){if(osc&&audioCtx){osc.frequency.setTargetAtTime(55+rpm*.04,audioCtx.currentTime,.09);gain.gain.setTargetAtTime(mode==='done'?0:Math.max(.0001,(rpm/2700)*.025),audioCtx.currentTime,.1)}}
  function advance(){clearCue();index++; if(index>=5){mode='done';$('takeoff-alert').textContent='EXERCISE COMPLETE · AIRCRAFT SECURED';say('Engine-out aircraft secured. Ground crew tow illustrated; the aircraft does not taxi under its own power.');setTimeout(()=>{$('takeoff-message').textContent='Simulated ground-crew tow clear of Runway 21.';runway.querySelector('svg').style.transform='translateX(-15%) rotate(-3deg)';},1100)}render();if(mode==='check')queueCue()}
- function trigger(){mode='check';rpm=350; $('takeoff-alert').textContent='ENGINE POWER LOSS · REJECT TAKEOFF';say('Power lost before rotation. Complete the five checklist items using the cockpit.');render();queueCue();}
- function doControl(c){if(mode!=='check')return; if(index===0&&c==='throttle'){rpm=650;say('Throttle moved to idle. Continue to wheel brakes.');advance()}else if(index===1&&c==='pedal'){braking=true;say('Wheel brakes applied. Continue to flap switch.');advance()}else if(index===2&&c==='flaps'){say('Flaps set to up in this study simulation. Maintain braking to a stop.');advance()}else if(index===4&&c==='master'){rpm=0;say('Master switched off. Exercise complete.');advance()}}
+ function trigger(){mode='check';rpm=350; $('takeoff-alert').textContent='ENGINE POWER LOSS · REJECT TAKEOFF';say('Power lost before rotation. Work through the five checklist items.');render();queueCue();}
+ function doControl(c){if(mode!=='check')return; if(index===0&&c==='throttle'){rpm=650;say('Throttle moved to idle. Continue to wheel brakes.');advance()}else if(index===1&&c==='pedal'){braking=true;say('Wheel brakes applied. Now move to the flap switch.');advance()}else if(index===2&&c==='flaps'){say('Flaps are up. Maintain braking until the aircraft stops.');advance()}else if(index===4&&c==='master'){rpm=0;say('Master switched off. Exercise complete.');advance()}}
  $('pedal').addEventListener('click',()=>doControl('pedal'));
  // Capture cockpit click before inherited Preflight Interior handlers; do not run the other module's checklist.
  document.addEventListener('pointerdown',e=>{if(mode!=='check')return;const el=e.target.closest?.('#cockpit [data-control],#cockpit [data-ps="flaps"]');if(el){e.stopImmediatePropagation();e.preventDefault()}},true);
@@ -1058,7 +1130,7 @@ function boot(){
  document.addEventListener('keydown',e=>{if(!['Enter',' '].includes(e.key))return;const el=e.target.closest?.('#cockpit [data-control],#cockpit [data-ps="flaps"]');if(el){e.preventDefault();el.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true}))}},true);
  function frame(now){if(mode==='ready')return;const dt=Math.min((now-last)/1000||0,.06);last=now;
  if(mode==='roll'){t+=dt;rpm=Math.min(2450,900+850*t);speed=Math.min(54,11*t);if(t>=5.05)trigger()}
- if(mode==='check'){if(braking){speed=Math.max(0,speed-17*dt)}else{speed=Math.max(0,speed-1.5*dt)}if(index===3&&speed===0){say('Aircraft stopped straight ahead. Now select the master switch.');advance()}}
+ if(mode==='check'){if(braking){speed=Math.max(0,speed-17*dt)}else{speed=Math.max(0,speed-1.5*dt)}if(index===3&&speed===0){say('Aircraft stopped straight ahead. Select the master switch.');advance()}}
  if(mode==='done')speed=0;
  // Animate scene motion and preserve full cockpit foreground.
  const stripes=$('runway-stripes');if(stripes)stripes.setAttribute('transform',mode==='roll'?`translate(0 ${Math.round((t*37)%75)})`: 'translate(0 0)');
@@ -1070,12 +1142,35 @@ function boot(){
    const prompt=intro.querySelector('p');if(prompt)prompt.textContent=emergencyIntro;
    let started=false;
    const beginRoll=()=>{if(started)return;started=true;intro.remove();if($('welcome'))$('welcome').classList.add('dismissed');$('kneeboard').classList.remove('hidden');mode='roll';audioStart();t=0;last=performance.now();$('takeoff-alert').textContent='TAKEOFF ROLL · RUNWAY 21';say('Simulated full-power acceleration. Watch the airspeed and engine RPM.');render();requestAnimationFrame(frame)};
-   if(window.speechSynthesis&&window.SpeechSynthesisUtterance){
-      try{window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(emergencyIntro);u.lang='en-US';u.rate=.93;u.onend=beginRoll;u.onerror=beginRoll;window.speechSynthesis.speak(u);setTimeout(beginRoll,17000)}catch(e){beginRoll()}
-   }else beginRoll();
+   window.P24Recorded.say(emergencyIntro,beginRoll);setTimeout(beginRoll,17000);
  };
  render();
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
-})();</script></body></html>
+})();</script><script id="p24-voice-options">
+(function(){
+ const KEY='p24_narrator_voice_v2', RATE='p24_narrator_pace_v2';
+ const choose=()=>document.getElementById('p24-voice-choice');
+ const pace=()=>document.getElementById('p24-voice-pace');
+ const english=()=>('speechSynthesis' in window?window.speechSynthesis.getVoices():[]).filter(v=>/^en[-_]/i.test(v.lang));
+ function defaultVoice(){const list=english();return list.find(v=>/Natural|Neural|Premium|Enhanced/i.test(v.name))||list.find(v=>/Samantha|Ava|Jenny|Aria|Allison|Zoe/i.test(v.name))||list.find(v=>v.localService)||list[0]||null}
+ function preferred(){const saved=localStorage.getItem(KEY);return english().find(v=>v.voiceURI===saved)||defaultVoice()}
+ window.P24Voice={
+   utterance(str){const u=new SpeechSynthesisUtterance(String(str));const v=preferred();if(v){u.voice=v;u.lang=v.lang}else u.lang='en-US';u.rate=Number(localStorage.getItem(RATE)||'.88');u.pitch=1;return u},
+   preview(){if(!window.speechSynthesis)return;window.speechSynthesis.cancel();window.speechSynthesis.speak(this.utterance('Welcome to P24 Aviation Flow Trainer. Follow the flow, locate the control, and verify the checklist. Chair fly anywhere.'))}
+ };
+ function fill(){const el=choose();if(!el)return;const voices=english();const saved=localStorage.getItem(KEY);el.replaceChildren();if(!voices.length){el.add(new Option('System default — voices loading',''));return}for(const v of voices)el.add(new Option(v.name+' ('+v.lang+')'+(/Natural|Neural|Premium|Enhanced/i.test(v.name)?' • enhanced':''),v.voiceURI));const match=voices.find(v=>v.voiceURI===saved)||defaultVoice();if(match)el.value=match.voiceURI;}
+ function init(){const actions=document.getElementById('actions');if(!actions||document.getElementById('p24-voice-trigger'))return;
+ const b=document.createElement('button');b.id='p24-voice-trigger';b.type='button';b.textContent='🎙 Narrator voice';b.setAttribute('aria-expanded','false');actions.appendChild(b);
+ const panel=document.createElement('div');panel.id='p24-voice-panel';panel.hidden=true;panel.innerHTML='<strong>Choose your narrator</strong><p>Naturalness depends on voices installed in your browser. Enhanced or neural voices sound best where available.</p><label for="p24-voice-choice">Voice</label><select id="p24-voice-choice"></select><label for="p24-voice-pace">Pacing</label><select id="p24-voice-pace"><option value=".88">Calm and deliberate</option><option value=".94">Natural training pace</option><option value="1.00">Conversational</option></select><button id="p24-voice-test" type="button">▶ Preview voice</button>';
+ document.body.appendChild(panel);b.onclick=()=>{panel.hidden=!panel.hidden;b.setAttribute('aria-expanded',String(!panel.hidden));if(!panel.hidden)fill()};
+ choose().onchange=()=>{try{localStorage.setItem(KEY,choose().value)}catch(e){}};
+ pace().value=localStorage.getItem(RATE)||'.88';pace().onchange=()=>{try{localStorage.setItem(RATE,pace().value)}catch(e){}};
+ document.getElementById('p24-voice-test').onclick=()=>window.P24Voice.preview();fill();
+ if('speechSynthesis' in window){window.speechSynthesis.addEventListener?.('voiceschanged',fill)}
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
+})();
+</script>
+<style id="p24-voice-style">#p24-voice-panel{position:fixed;right:16px;top:90px;z-index:10020;width:min(340px,calc(100vw - 32px));padding:18px;background:#0b2136;color:#e8f5ff;border:1px solid #6abcf0;border-radius:14px;box-shadow:0 16px 50px #0009;font:14px system-ui}#p24-voice-panel[hidden]{display:none!important}#p24-voice-panel p{color:#b3d3e7;line-height:1.45;font-size:12px}#p24-voice-panel label{display:block;margin:12px 0 5px;font-weight:600}#p24-voice-panel select{display:block;width:100%;padding:9px;background:#15344f;border:1px solid #507998;border-radius:8px;color:#fff}#p24-voice-test{margin-top:14px;padding:10px 14px;background:#16699d;color:#fff;border:1px solid #65c4ed;border-radius:8px;cursor:pointer}</style></body></html>
 <!-- Public demo: authoring UI remains unavailable. -->
