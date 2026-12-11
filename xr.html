@@ -183,11 +183,13 @@ aircraft-specific approved documentation before operational use.</p>
           A wrong control just nudges you — there is no failure state.</li>
       <li>“Show me” pulses a ring on the control you need.</li>
       <li>To start the engine, press and <b>hold</b> the ignition key turned to START
-          for four seconds. Keep holding while the prop cranks, until the engine catches.</li>
-      <li>Listen to the aircraft, too: the master switch spools the gyros up with a rising
-          whine over the battery hum, the fuel pump whirrs while it is on, the avionics
-          fan and radio squelch come alive with the avionics master, and switching the
-          master off lets the gyros spin back down.</li>
+          for three seconds. Keep holding while the prop cranks, until the engine catches.</li>
+      <li>Listen to the aircraft, too: switching the master on brings the whole panel
+          alive — annunciators lit, gyros spooling up with a rising whine over the
+          battery hum, and the radio stack waking up. The avionics master, switched on
+          after engine start, brings the radios fully on with their fan and squelch.
+          The fuel pump whirrs while it is on, and switching the master off lets the
+          gyros spin back down and the panel go dark.</li>
     </ul>
     <h3>In a VR headset</h3>
     <ul>
@@ -200,7 +202,7 @@ aircraft-specific approved documentation before operational use.</p>
           and squeeze either controller grip to recenter yourself in the pilot seat.</li>
       <li>Point a controller laser at a control or kneeboard button and pull the trigger.
           Hand pinch works where the headset supports it. For the starter, keep the trigger
-          held on the ignition key for the full four seconds, until the engine catches.</li>
+          held on the ignition key for the full three seconds, until the engine catches.</li>
       <li>Look down for the fuel selector, seat adjust bar, parking brake lever and wheel-brake pedals.</li>
     </ul>
     <h3>About this trainer</h3>
@@ -251,7 +253,7 @@ var BRANCH={
   ['Mixture','LEAN','mixture','Lean it.'],
   ['Check surroundings','CHECK',null,'Check your surroundings for people and obstacles.'],
   ['Callout','Shout “CLEAR PROP!”',null,'Call out, clear prop, loudly, and make sure no one is nearby.'],
-  ['Starter','HOLD START — 4 SECONDS (maximum 10)','key','Turn the key, and engage the starter for no more than ten seconds.'],
+  ['Starter','HOLD START — 3 SECONDS (maximum 10)','key','Turn the key, and engage the starter for no more than ten seconds.'],
   ['Mixture','Gradually RICH to FULL','mixture','Move it gradually to full rich.'],
   ['Oil pressure','GREEN','oiltemp','Confirm oil pressure is in the green.'],
   ['Throttle','1200 RPM','throttle','Set the throttle to one thousand two hundred RPM.'],
@@ -262,7 +264,7 @@ var BRANCH={
   ['Throttle','CRACKED','throttle','Crack the throttle open slightly.'],
   ['Check surroundings','CLEAR',null,'Confirm the area around the aircraft is clear.'],
   ['Callout','CLEAR PROP',null,'Call out, clear prop, loudly, and make sure no one is nearby.'],
-  ['Starter','HOLD START — 4 SECONDS (maximum 10)','key','Engage the starter for no more than ten seconds.'],
+  ['Starter','HOLD START — 3 SECONDS (maximum 10)','key','Engage the starter for no more than ten seconds.'],
   ['Mixture','Gradually RICH to FULL','mixture','Move it gradually to full rich.'],
   ['Oil pressure','GREEN','oiltemp','Confirm oil pressure is in the green.'],
   ['Throttle','1200 RPM','throttle','Set the throttle to one thousand two hundred RPM.'],
@@ -544,6 +546,52 @@ var keySwitch=(function(){
   return {group:g,rotor:rotor};
 })();
 
+/* panel power glows: switching the master on brings the whole panel
+   alive — annunciators lit, gauge backlighting, and the radio stack
+   waking up with a faint standby glow. The avionics master, switched
+   on after engine start, brings the radio screens fully bright, the
+   way the real checklist keeps them off while cranking. Each glow
+   fades in on its own delay so the panel wakes system by system. */
+var softGlowTex=canvasTex(128,128,function(g,w,h){
+  var gr=g.createRadialGradient(w/2,h/2,4,w/2,h/2,w/2);
+  gr.addColorStop(0,'rgba(255,255,255,1)');
+  gr.addColorStop(0.55,'rgba(255,255,255,0.45)');
+  gr.addColorStop(1,'rgba(255,255,255,0)');
+  g.fillStyle=gr; g.fillRect(0,0,w,h);
+});
+var masterGlows=[],avionicsGlows=[];
+function addGlow(list,x,y,w,h,color,target,delay,soft){
+  var pt=panelPoint(x,y,0.007);
+  var mat=new THREE.MeshBasicMaterial({color:color,transparent:true,opacity:0,
+    depthWrite:false,blending:THREE.AdditiveBlending});
+  if(soft)mat.map=softGlowTex;
+  var m=new THREE.Mesh(new THREE.PlaneGeometry(w/1800*PANEL_W,h/1290*PANEL_H),mat);
+  m.position.copy(pt.pos);
+  m.lookAt(pt.pos.clone().add(pt.normal));
+  scene.add(m);
+  list.push({mat:mat,target:target,delay:delay||0});
+}
+/* annunciator panel, top centre: lights first, like a self-test */
+addGlow(masterGlows,600,308,132,32,0xff6a3d,0.50,0.15,false);
+/* gauge backlighting: six-pack and the engine gauges */
+addGlow(masterGlows,515,480,470,330,0xffd9a0,0.17,0.35,true);
+addGlow(masterGlows,225,520,240,270,0xffd9a0,0.15,0.45,true);
+/* audio panel indicator lights */
+addGlow(masterGlows,960,330,255,46,0x9fe8ff,0.10,0.55,true);
+/* radio stack screens: faint standby glow on master, full bright on avionics */
+[[947,398,158,72,0x6fc7ff],[949,472,198,34,0x7dff8a],[949,532,198,34,0xffb84d],
+ [931,608,125,32,0xff8a5c],[938,660,176,28,0x7dff8a]].forEach(function(s,i){
+  addGlow(masterGlows,s[0],s[1],s[2],s[3],s[4],0.14,0.65+i*0.20,false);
+  addGlow(avionicsGlows,s[0],s[1],s[2],s[3],s[4],0.32,i*0.16,false);
+});
+function updateGlows(list,on,onAt,dt,t){
+  list.forEach(function(gl){
+    var k=on?Math.max(0,Math.min(1,(t-onAt-gl.delay)/0.55)):0;
+    var target=gl.target*k*k*(3-2*k);
+    gl.mat.opacity+=(target-gl.mat.opacity)*Math.min(1,dt*(on?5:9));
+  });
+}
+
 /* floating kneeboard + action buttons (VR) */
 var kneeGroup=new THREE.Group();
 kneeGroup.position.set(0.40,0.76,-0.10);
@@ -686,7 +734,7 @@ function nextBrief(){
 }
 /* engine sound: a low exhaust pulse plus a harmonic, so an idling engine
    is plainly audible over the narration without drowning it */
-var actx=null,osc=null,osc2=null,oscGain=null,noiseBuf=null;
+var actx=null,osc=null,osc2=null,oscGain=null,noiseBuf=null,propGain=null,propFilter=null;
 function ensureAudio(){
   if(!actx){
     actx=new (window.AudioContext||window.webkitAudioContext)();
@@ -701,6 +749,14 @@ function ensureAudio(){
     noiseBuf=actx.createBuffer(1,actx.sampleRate*2,actx.sampleRate);
     var d=noiseBuf.getChannelData(0),last=0;
     for(var i=0;i<d.length;i++){var w=Math.random()*2-1; last=(last+0.04*w)/1.04; d[i]=last*3.2;}
+    /* prop wash: filtered noise under the exhaust pulse, so a running
+       engine sounds like the whole airplane, not just a tone */
+    var propSrc=actx.createBufferSource(); propSrc.buffer=noiseBuf; propSrc.loop=true;
+    propSrc.playbackRate.value=0.7;
+    propFilter=actx.createBiquadFilter(); propFilter.type='lowpass'; propFilter.frequency.value=420;
+    propGain=actx.createGain(); propGain.gain.value=0;
+    propSrc.connect(propFilter); propFilter.connect(propGain); propGain.connect(actx.destination);
+    propSrc.start();
   }
   if(actx.state==='suspended')actx.resume();
   return actx;
@@ -713,7 +769,14 @@ function engineSound(on,rpm){
       osc.frequency.setTargetAtTime(base,actx.currentTime,0.12);
       osc2.frequency.setTargetAtTime(base*2.02,actx.currentTime,0.12);
       oscGain.gain.setTargetAtTime(0.030+Math.min(r,2450)/2450*0.028,actx.currentTime,0.25);
-    }else if(oscGain){oscGain.gain.setTargetAtTime(0,actx.currentTime,0.15);}
+      if(propGain){
+        propGain.gain.setTargetAtTime(0.007+Math.min(r,2450)/2450*0.022,actx.currentTime,0.25);
+        propFilter.frequency.setTargetAtTime(380+r*0.35,actx.currentTime,0.25);
+      }
+    }else if(oscGain){
+      oscGain.gain.setTargetAtTime(0,actx.currentTime,0.15);
+      if(propGain)propGain.gain.setTargetAtTime(0,actx.currentTime,0.15);
+    }
   }catch(e){}
 }
 /* starter cranking: electric whir over uneven chugging as the prop turns */
@@ -833,14 +896,14 @@ function masterSound(on,alreadyRunning){
     var hum=actx.createOscillator(); hum.type='triangle'; hum.frequency.value=120;
     var hg=actx.createGain(); hg.gain.value=0;
     var fan=noiseSrc(), ff=actx.createBiquadFilter(), fg=actx.createGain();
-    ff.type='bandpass'; ff.frequency.value=620; ff.Q.value=0.6; fg.gain.value=0;
+    ff.type='bandpass'; ff.frequency.value=780; ff.Q.value=0.6; fg.gain.value=0;
     gyro.connect(gg); gg.connect(g); gyro2.connect(gg2); gg2.connect(g);
     hum.connect(hg); hg.connect(g);
     fan.connect(ff); ff.connect(fg); fg.connect(g);
     if(alreadyRunning){
       gyro.frequency.value=1320; gyro2.frequency.value=2640;
       gg.gain.value=0.009; gg2.gain.value=0.0035;
-      hg.gain.value=0.0045; fg.gain.value=0.0035;
+      hg.gain.value=0.0045; fg.gain.value=0.006;
     }else{
       gyro.frequency.setValueAtTime(215,t);
       gyro.frequency.exponentialRampToValueAtTime(1320,t+3.8);
@@ -853,7 +916,7 @@ function masterSound(on,alreadyRunning){
       gg2.gain.exponentialRampToValueAtTime(0.008,t+1.3);
       gg2.gain.setTargetAtTime(0.0035,t+1.8,0.9);
       hg.gain.setTargetAtTime(0.0045,t,0.25);
-      fg.gain.setTargetAtTime(0.0035,t,0.4);
+      fg.gain.setTargetAtTime(0.006,t,0.4);
     }
     gyro.start(); gyro2.start(); hum.start(); fan.start();
     cont.master={gain:g,gyro:gyro,gyro2:gyro2,gg:gg,gg2:gg2,hg:hg,fg:fg,
@@ -1042,7 +1105,12 @@ function stepSound(st){
       clunkSfx(0.74,0.07);
       break;
     case 'Master switch':
-      S.masterOn=true; masterSound(true,false);
+      S.masterOn=true; S.masterOnAt=elapsedT; masterSound(true,false);
+      /* the panel waking up, system by system: annunciator self-test
+         clicks, then the radios stirring with a soft squelch burst */
+      clickSfx(2100,0.30,0.045); clickSfx(1900,0.48,0.04);
+      burst(0.38,'highpass',1800,0.6,0.028,0.70,3200);
+      clickSfx(2400,1.12,0.05);
       break;
     case 'Beacon': clickSfx(2050,0,0.11); break;
     case 'Navigation lights': clickSfx(1850,0,0.11); break;
@@ -1079,7 +1147,7 @@ function stepSound(st){
       clickSfx(1500,0,0.04);                         /* gauge glass tap */
       break;
     case 'Avionics':
-      S.avionicsOn=true; avionicsSound(true);
+      S.avionicsOn=true; S.avionicsOnAt=elapsedT; avionicsSound(true);
       break;
     case 'Headset noise cancelling':
       tone(0.12,'sine',660,660,0.025,0);
@@ -1094,8 +1162,9 @@ function stepSound(st){
 var S={module:'preflight',stage:'ready',idx:0,branch:null,steps:[],done:{},
        wrong:0,sub:0,speed:0,rpm:0,braking:false,rollT:0,feedback:'',feedbackKind:'',
        engineOn:false,throttle:0,throttleTarget:0,keyAngle:0,keyTarget:0,
-       masterOn:false,avionicsOn:false,fuelPumpOn:false};
-var STARTER_HOLD_SECONDS=4;
+       masterOn:false,avionicsOn:false,fuelPumpOn:false,
+       masterOnAt:-10,avionicsOnAt:-10};
+var STARTER_HOLD_SECONDS=3;
 var starterHold={active:false,t:0,source:null,feedbackT:0};
 function branchSteps(kind){
   return BRANCH[kind].map(function(r){
@@ -1114,6 +1183,7 @@ function setModule(mod){
   S.done={}; S.wrong=0; S.sub=0; S.speed=0; S.rpm=0; S.braking=false;
   S.engineOn=false; S.throttle=0; S.throttleTarget=0; S.keyAngle=0; S.keyTarget=0;
   S.masterOn=false; S.avionicsOn=false; S.fuelPumpOn=false;
+  S.masterOnAt=-10; S.avionicsOnAt=-10;
   starterHold.active=false; starterHold.t=0; starterHold.source=null;
   stopSpeech(); stopBriefing(); engineSound(false); crankSound(false); stopAllSfx(); resetDots();
   updateHoldBar(0,false);
@@ -1129,6 +1199,7 @@ function startPreflight(){
   S.steps=PRE.slice(); S.idx=0; S.stage='flow'; S.branch=null; S.done={}; S.wrong=0; S.sub=0;
   S.engineOn=false; S.rpm=0; S.throttle=0; S.throttleTarget=0; S.keyTarget=0;
   S.masterOn=false; S.avionicsOn=false; S.fuelPumpOn=false;
+  S.masterOnAt=-10; S.avionicsOnAt=-10;
   starterHold.active=false; starterHold.t=0;
   engineSound(false); crankSound(false); stopAllSfx(); updateHoldBar(0,false);
   resetDots(); setFeedback('','');
@@ -1141,6 +1212,7 @@ function startEmergency(){
   S.engineOn=true; S.throttle=1; S.throttleTarget=1; S.keyTarget=0;
   /* lined up with the engine running: master on, gyros already at speed */
   S.masterOn=true; S.avionicsOn=true; S.fuelPumpOn=false;
+  S.masterOnAt=-10; S.avionicsOnAt=-10;
   resetDots(); setFeedback('',''); $('alert').textContent='TAKEOFF ROLL · RUNWAY 21';
   speak(EMERG_INTRO); engineSound(true,900);
   stopAllSfx(); masterSound(true,true); rollingSound(true);
@@ -1201,8 +1273,8 @@ function completeStep(controlId){
     speak(lines[S.idx]);
     setFeedback(lines[S.idx],'');
   }else if(st.name==='Starter')setFeedback('Engine running. Key released to BOTH. ✓','');
-  else if(st.name==='Master switch')setFeedback('Master on — hear the gyros spool up over the battery hum. ✓','');
-  else if(st.name==='Avionics')setFeedback('Avionics on — fan running, radios alive. ✓','');
+  else if(st.name==='Master switch')setFeedback('Master on — panel alive: annunciators lit, gyros spooling up, radios waking. ✓','');
+  else if(st.name==='Avionics')setFeedback('Avionics on — fan running, radios fully on. ✓','');
   else if(st.name==='Fuel pump')setFeedback('Fuel pump off. Flow confirmed. ✓','');
   else if(st.name==='Throttle'&&st.answer==='CRACKED')setFeedback('Throttle cracked open. ✓','');
   else setFeedback(st.name+' — '+st.answer+' ✓','');
@@ -1221,7 +1293,7 @@ function selectControl(id){
   if(st.control&&id===st.control){
     if(st.name==='Starter'){
       flashRing(id,0xffb02e);
-      feedback('Press and hold the ignition key to START for four seconds, until the engine catches.','warn');
+      feedback('Press and hold the ignition key to START for three seconds, until the engine catches.','warn');
       return;
     }
     if(st.name==='Fuel pump'&&S.sub===0){
@@ -1251,7 +1323,7 @@ function selectControl(id){
   }
 }
 
-/* ---- starter: press and hold START for four seconds ----
+/* ---- starter: press and hold START for three seconds ----
    A tap does nothing, just like the real key. While held, the key turns to
    START, the prop cranks with starter sound, the engine sputters, catches,
    and settles at idle; only then does the flow move on. Releasing early
@@ -1270,7 +1342,7 @@ function setHoldFeedback(msg){
   var fb=$('feedback'); fb.textContent=msg; fb.className='';
   var btn=document.querySelector('#actions button[data-action="hold-start"]');
   if(btn){btn.classList.add('holding');
-    btn.textContent='Holding START… '+Math.min(starterHold.t,STARTER_HOLD_SECONDS).toFixed(1)+' / 4.0 s';}
+    btn.textContent='Holding START… '+Math.min(starterHold.t,STARTER_HOLD_SECONDS).toFixed(1)+' / '+STARTER_HOLD_SECONDS.toFixed(1)+' s';}
   drawKnee();
 }
 function beginStarterHold(source){
@@ -1281,7 +1353,7 @@ function beginStarterHold(source){
   stopSpeech();
   crankSound(true);
   updateHoldBar(0,true);
-  setHoldFeedback('Cranking… keep holding START — 0.0 / 4.0 s');
+  setHoldFeedback('Cranking… keep holding START — 0.0 / '+STARTER_HOLD_SECONDS.toFixed(1)+' s');
   return true;
 }
 function endStarterHold(source){
@@ -1292,7 +1364,7 @@ function endStarterHold(source){
   crankSound(false); S.keyTarget=0; updateHoldBar(0,false);
   if(held<STARTER_HOLD_SECONDS)clickSfx(1250,0,0.10); /* key springs back */
   if(held>=STARTER_HOLD_SECONDS)return; /* finishStarter already ran */
-  feedback('Starter released after '+held.toFixed(1)+' seconds. Hold START for the full four seconds, until the engine catches.','warn');
+  feedback('Starter released after '+held.toFixed(1)+' seconds. Hold START for the full three seconds, until the engine catches.','warn');
 }
 function finishStarter(){
   starterHold.active=false; starterHold.source=null;
@@ -1304,29 +1376,30 @@ function updateStarter(dt){
   if(!starterHold.active)return;
   starterHold.t+=dt;
   var t=starterHold.t;
-  if(t<2.9){
+  if(t<2.1){
     /* cranking: prop turning slowly and unevenly on the starter */
     S.rpm=(150+38*Math.sin(t*10.5))*Math.min(1,0.25+t/0.4);
-  }else if(t<3.55){
+  }else if(t<2.62){
     /* first firings: sputtering, rpm jumping */
-    var k=(t-2.9)/0.65;
+    var k=(t-2.1)/0.52;
     S.rpm=300+330*k+150*Math.sin(t*23);
   }else{
-    /* caught: rpm climbs and settles toward idle */
-    var c=Math.min(1,(t-3.55)/0.45), sm=c*c*(3-2*c);
+    /* caught: rpm climbs and settles at idle right as the hold hits
+       three seconds, when the prop and engine sounds take over */
+    var c=Math.min(1,(t-2.62)/0.38), sm=c*c*(3-2*c);
     S.rpm=620+280*sm;
-    if(!starterHold.caught&&t>=3.7){
+    if(!starterHold.caught&&t>=2.78){
       starterHold.caught=true; crankSound(false);
     }
     engineSound(true,S.rpm);
   }
-  crankSoundUpdate(elapsedT,S.rpm,t>=2.9);
+  crankSoundUpdate(elapsedT,S.rpm,t>=2.1);
   updateHoldBar(t/STARTER_HOLD_SECONDS,true);
   starterHold.feedbackT+=dt;
   if(starterHold.feedbackT>=0.12){
     starterHold.feedbackT=0;
-    var label=t<2.9?'Cranking… keep holding START':(t<3.55?'It is firing… keep holding START':'Engine catching…');
-    setHoldFeedback(label+' — '+Math.min(t,STARTER_HOLD_SECONDS).toFixed(1)+' / 4.0 s');
+    var label=t<2.1?'Cranking… keep holding START':(t<2.62?'It is firing… keep holding START':'Engine catching…');
+    setHoldFeedback(label+' — '+Math.min(t,STARTER_HOLD_SECONDS).toFixed(1)+' / '+STARTER_HOLD_SECONDS.toFixed(1)+' s');
   }
   if(t>=STARTER_HOLD_SECONDS)finishStarter();
 }
@@ -1364,7 +1437,7 @@ function currentActions(){
       {id:'next',label:'Reviewed — Next',primary:true},
       {id:'replay',label:'Replay narration'}];
     if(st&&st.name==='Starter')return[
-      {id:'hold-start',label:'Hold START — 4 seconds',primary:true},
+      {id:'hold-start',label:'Hold START — 3 seconds',primary:true},
       {id:'show',label:'Show me'},
       {id:'next',label:'Reviewed — Next'}];
     if(st&&st.branch)return[
@@ -1436,7 +1509,9 @@ function headline(){
     var hint=st.action==='briefing'?'Play the recorded briefing, then confirm.'
       :(st.control?(CONTROLS[st.control].hint||''):(st.voice?'Check it, then continue.':''));
     if(st.name==='Starter')
-      hint='Press and hold the ignition key turned to START for four seconds — mouse, touch, VR trigger, or the Hold START button. Keep holding while the prop cranks, until the engine catches.';
+      hint='Press and hold the ignition key turned to START for three seconds — mouse, touch, VR trigger, or the Hold START button. Keep holding while the prop cranks; at three seconds the engine catches and the prop and engine sounds come alive.';
+    else if(st.name==='Master switch')
+      hint='The red MASTER rockers, lower left of the panel. Watch the whole panel come alive — annunciators, gyros and the radio stack waking up. The avionics master stays off until after engine start, then the radios come fully on.';
     else if(st.name==='Throttle'&&st.answer==='CRACKED')
       hint='Select the pale throttle knob, centre panel, to crack it open slightly. Watch it push in.';
     return{name:st.name,answer:st.answer,voice:st.voice||st.tip||'',hint:hint};
@@ -1800,6 +1875,8 @@ function frame(){
     .addScaledVector(throttleKnob.normal,-S.throttle*0.052);
   S.keyAngle+=(S.keyTarget-S.keyAngle)*Math.min(1,dt*10);
   keySwitch.rotor.rotation.z=S.keyAngle;
+  updateGlows(masterGlows,S.masterOn,S.masterOnAt,dt,t);
+  updateGlows(avionicsGlows,S.avionicsOn,S.avionicsOnAt,dt,t);
   if(S.rpm>50&&!reduced)blades.rotation.z-=dt*Math.min(S.rpm,2450)*0.045;
   propDisc.material.opacity=Math.min(0.13,(S.rpm||0)/2450*0.13);
   bladeMat.opacity=S.rpm>400?0.28:0.95;
