@@ -807,7 +807,7 @@ document.addEventListener('pointerdown', pick, true); document.addEventListener(
 
 </script></div><div id="glass"></div></div>
 <header id="topbar"><div class="pill"><div id="brand">✈ Cessna 172S</div><a href="index.html" style="display:inline-block;margin-top:5px;color:#b8e7ff;font-size:12px;text-decoration:underline">← All flows</a><small>Preflight Interior · interactive concept demo</small></div><div class="pill" id="actions"><button id="pilot" class="active">Pilot in Command</button><button id="observe">Observer</button><button id="center">Center view</button><button id="show-knee">Hide kneeboard</button><button id="sound">🔊 Audio on</button></div></header>
-<div id="help"><strong id="headline">Preflight Interior</strong><div id="cue">Sit in the left seat. Start the audio flow, then operate the highlighted control.</div><div id="starter-hold" style="display:none;margin-top:8px" aria-live="polite"><div style="font-size:12px;color:#a5e7ca">Holding START — <span id="starter-hold-secs">0.0s / 4s</span></div><div style="height:8px;background:#0a2a3f;border:1px solid #3d6a86;border-radius:5px;overflow:hidden;margin-top:3px"><div id="starter-hold-fill" style="height:100%;width:0%;background:#4fc3f7"></div></div></div><div class="hint" style="margin-top:8px">Drag an empty part of the cockpit to look left or right. Scroll to zoom. Click a switch to move it. Look down at your kneeboard to verify.</div><button id="reset">Restart flow</button></div><div id="toast"></div>
+<div id="help"><strong id="headline">Preflight Interior</strong><div id="cue">Sit in the left seat. Start the audio flow, then operate the highlighted control.</div><div id="starter-hold" style="display:none;margin-top:8px" aria-live="polite"><div style="font-size:12px;color:#a5e7ca">Holding START — <span id="starter-hold-secs">0.0s / 3s</span></div><div style="height:8px;background:#0a2a3f;border:1px solid #3d6a86;border-radius:5px;overflow:hidden;margin-top:3px"><div id="starter-hold-fill" style="height:100%;width:0%;background:#4fc3f7"></div></div></div><div class="hint" style="margin-top:8px">Drag an empty part of the cockpit to look left or right. Scroll to zoom. Click a switch to move it. Look down at your kneeboard to verify.</div><button id="reset">Restart flow</button></div><div id="toast"></div>
 <div id="kneeboard"><div class="strap"></div><div id="ipad"><div id="ipad-head"><div><div class="tag">FLOW · knee checklist</div><strong>Preflight Interior</strong><div style="font-size:10px;color:#b7d6ea">↔ Drag here to move</div></div><button class="subbutton" id="fold" aria-label="Collapse kneeboard">▾</button></div><div id="ipad-body"><h2 id="phase">Flow · audio guided</h2><ol id="steps"></ol></div><div id="ipad-foot"><span id="progress">Ready</span><button id="start">Start audio flow</button><button class="secondary" id="verify" style="display:none">Verify</button><button class="secondary" id="branch-continue" type="button" style="display:none">Reviewed — Next →</button></div></div></div>
 <div id="flow-banner" role="status" aria-live="polite" style="display:none;position:fixed;z-index:9000;top:100px;left:50%;transform:translateX(-50%);max-width:min(640px,94vw);background:#0c334b;color:#fff;border:2px solid #7dd6ff;border-radius:15px;padding:18px 22px;box-shadow:0 12px 45px #000b;text-align:center;font:15px system-ui"><strong id="flow-banner-title" style="display:block;font-size:23px;margin-bottom:8px">Flow complete</strong><div id="flow-banner-detail">Now verify the checklist on your knee.</div><button id="flow-banner-btn" style="margin-top:12px;padding:10px 16px;border:0;border-radius:8px;background:#0b85b9;color:white;font-weight:bold;cursor:pointer">Begin checklist review</button></div><div id="footer">Standalone non-XR concept · Stylized cockpit, not an exact avionics or systems reproduction · Training content requires POH / school checklist validation.</div>
 
@@ -953,16 +953,16 @@ function startStaticHold(e){if(!isStaticStep()||observer){if(stage==='flow')toas
 function cancelStaticHold(e){if(e)e.stopPropagation();if(staticHoldTimer){clearTimeout(staticHoldTimer);staticHoldTimer=null;$('staticKnob').setAttribute('cy','6');toast('Hold longer to complete the alternate static check');}}
 const staticEl=$('staticControl');staticEl.addEventListener('pointerdown',startStaticHold);staticEl.addEventListener('pointerup',cancelStaticHold);staticEl.addEventListener('pointercancel',cancelStaticHold);staticEl.addEventListener('pointerleave',cancelStaticHold);staticEl.addEventListener('click',e=>{e.preventDefault();e.stopPropagation()});
 staticEl.addEventListener('keydown',e=>{if(e.repeat)return;if(e.key===' '||e.key==='Enter')startStaticHold(e)});staticEl.addEventListener('keyup',e=>{if(e.key===' '||e.key==='Enter')cancelStaticHold(e)});
-// Starter hold: press and hold the ignition key at START for 4 seconds to crank.
+// Starter hold: press and hold the ignition key at START for 3 seconds to crank.
 // Mirrors the alternate-static hold pattern (pointer + keyboard). While held the
 // starter cranks (WebAudio whir + chug, ~150 RPM on the tach); on a full hold the
 // engine catches, sputters, then settles at a 900 RPM idle and oil pressure goes green.
 // Releasing early aborts the crank. The branch-continue ("Next") button stays as fallback.
-const STARTER_HOLD_MS=4000;
+const STARTER_HOLD_MS=3000;
 let starterHoldTimer=null,starterHoldInterval=null,starterHoldStart=0,starterHoldActive=false,starterHoldLastEnd=0;
 let starterCtxObj=null,starterNodes=null;
 function isStarterStep(){return stage==='flow'&&branchStep(items[idx])&&items[idx].control==='key';}
-function starterHoldShow(pct,secs){const w=$('starter-hold');if(!w)return;w.style.display='block';const f=$('starter-hold-fill');if(f)f.style.width=Math.min(100,Math.max(0,pct))+'%';const s=$('starter-hold-secs');if(s)s.textContent=secs.toFixed(1)+'s / 4s';}
+function starterHoldShow(pct,secs){const w=$('starter-hold');if(!w)return;w.style.display='block';const f=$('starter-hold-fill');if(f)f.style.width=Math.min(100,Math.max(0,pct))+'%';const s=$('starter-hold-secs');if(s)s.textContent=secs.toFixed(1)+'s / 3s';}
 function starterHoldHide(){const w=$('starter-hold');if(w)w.style.display='none';}
 function getStarterCtx(){
   const AC=window.AudioContext||window.webkitAudioContext;
@@ -1035,7 +1035,7 @@ function starterHoldReset(){
 // sounds that start only on a user interaction and stop cleanly on reset.
 // State changes are observed by wrapping PS.set, so any flip of a switch —
 // by the flow, the recall trainer, or the studio drawer — sounds the same.
-let sfxGyro=null,sfxPump=null,sfxFlap=null;
+let sfxGyro=null,sfxPump=null,sfxFlap=null,sfxFan=null;
 function sfxNoiseBuf(ctx){
   if(!ctx._sfxNoise){const len=Math.max(1,Math.floor(ctx.sampleRate*0.08));const b=ctx.createBuffer(1,len,ctx.sampleRate);const d=b.getChannelData(0);for(let i=0;i<len;i++)d[i]=Math.random()*2-1;ctx._sfxNoise=b;}
   return ctx._sfxNoise;
@@ -1119,6 +1119,41 @@ function sfxPumpStop(){
   const p=sfxPump;if(!p)return;sfxPump=null;
   try{p.master.gain.setTargetAtTime(0.0001,p.ctx.currentTime,0.05);p.oscs.forEach(o=>{try{o.stop(p.ctx.currentTime+0.3)}catch(e){}});}catch(e){}
 }
+// Radio wake-up: a short squelch burst as the radios power up, plus the
+// avionics cooling fan — one shared continuous node, so the master-on
+// wake-up and the Avionics — ON step never stack two fans.
+function sfxRadioWake(){
+  const ctx=getStarterCtx();if(!ctx)return;
+  sfxBurst(ctx,1500,2,0.10,0.14);
+  setTimeout(()=>{try{sfxBurst(ctx,1200,2,0.08,0.12);}catch(e){}},150);
+}
+function sfxFanStart(){
+  const ctx=getStarterCtx();if(!ctx)return;
+  if(sfxFan){
+    try{const t=ctx.currentTime;if(sfxFan.stopTimer){clearTimeout(sfxFan.stopTimer);sfxFan.stopTimer=null;}
+      sfxFan.master.gain.cancelScheduledValues(t);sfxFan.master.gain.setTargetAtTime(0.022,t,0.3);}catch(e){}
+    return;
+  }
+  try{
+    const master=ctx.createGain();master.gain.value=0.0001;master.connect(ctx.destination);
+    const osc=ctx.createOscillator();osc.type='sawtooth';osc.frequency.value=190;
+    const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=700;
+    const lfo=ctx.createOscillator();lfo.type='sine';lfo.frequency.value=3.2;
+    const lg=ctx.createGain();lg.gain.value=0.012;
+    lfo.connect(lg);lg.connect(master.gain);
+    osc.connect(lp);lp.connect(master);
+    master.gain.setTargetAtTime(0.022,ctx.currentTime,0.5);
+    osc.start();lfo.start();
+    sfxFan={ctx,master,oscs:[osc,lfo],stopTimer:null};
+  }catch(e){}
+}
+function sfxFanStop(){
+  const f=sfxFan;if(!f)return;
+  const ctx=f.ctx,t=ctx.currentTime;
+  try{f.master.gain.cancelScheduledValues(t);f.master.gain.setTargetAtTime(0.0001,t,0.3);}catch(e){}
+  if(f.stopTimer)clearTimeout(f.stopTimer);
+  f.stopTimer=setTimeout(()=>{try{f.oscs.forEach(o=>{try{o.stop()}catch(e){}});}catch(e){}if(sfxFan===f)sfxFan=null;},900);
+}
 function sfxFlapWhir(steps){
   const ctx=getStarterCtx();if(!ctx)return;
   if(sfxFlap){try{sfxFlap.oscs.forEach(o=>{try{o.stop()}catch(e){}});}catch(e){}if(sfxFlap.timer)clearTimeout(sfxFlap.timer);sfxFlap=null;}
@@ -1140,6 +1175,7 @@ function sfxFlapWhir(steps){
 }
 function sfxAllStop(){
   if(sfxPump)sfxPumpStop();
+  if(sfxFan)sfxFanStop();
   if(sfxFlap){try{sfxFlap.oscs.forEach(o=>{try{o.stop()}catch(e){}});}catch(e){}if(sfxFlap.timer)clearTimeout(sfxFlap.timer);sfxFlap=null;}
   if(sfxGyro){
     const g=sfxGyro;sfxGyro=null;
@@ -1149,13 +1185,14 @@ function sfxAllStop(){
 const FLAP_ORDER=['UP','10','20','30'];
 function sfxOnState(id,oldV,newV){
   try{
-    if(id==='bat'){if(newV){sfxClunk();sfxGyroStart();}else sfxGyroStop();}
+    if(id==='bat'){if(newV){sfxClunk();sfxGyroStart();sfxRadioWake();sfxFanStart();}else{sfxGyroStop();sfxFanStop();}}
     else if(id==='fuelPump'){if(newV)sfxPumpStart();else sfxPumpStop();}
     else if(id==='flaps'){const a=FLAP_ORDER.indexOf(String(oldV)),b=FLAP_ORDER.indexOf(String(newV));sfxFlapWhir(Math.max(1,Math.abs(b-a)||1));}
     else if(id==='fuelSel'){sfxDetent();}
     else if(id==='parkBrake'){sfxThunk();}
     else if(id==='keyIn'){if(!oldV&&newV)sfxMetalClick();}
-    else if(id==='bcnStrobe'||id==='navLt'||id==='landLt'||id==='taxiLt'||id==='strobeLt'||id==='pitotHeat'||id==='avMaster'){sfxClick();}
+    else if(id==='bcnStrobe'||id==='navLt'||id==='landLt'||id==='taxiLt'||id==='strobeLt'||id==='pitotHeat'){sfxClick();}
+    else if(id==='avMaster'){sfxClick();if(newV&&PS.get('bat')){sfxRadioWake();sfxFanStart();}}
   }catch(e){}
 }
 // Observe every PS state change so each flip sounds the same however it was
@@ -1178,7 +1215,7 @@ function startStarterHold(e){
   PS.set('rpm',150,{record:false});
   starterCrankStart();
   starterHoldShow(0,0);
-  toast('Holding START — keep holding for 4 seconds…');
+  toast('Holding START — keep holding for 3 seconds…');
   starterHoldInterval=setInterval(()=>{const el=Date.now()-starterHoldStart;starterHoldShow(el/STARTER_HOLD_MS*100,el/1000);},100);
   starterHoldTimer=setTimeout(()=>{finishStarterHold();},STARTER_HOLD_MS);
   return true;
@@ -1205,7 +1242,7 @@ function cancelStarterHold(e){
   PS.set('magneto','BOTH',{record:false});
   PS.set('rpm',0,{record:false});
   if(e){e.preventDefault();e.stopPropagation();}
-  toast('Starter released early — hold the key at START for the full 4 seconds.');
+  toast('Starter released early — hold the key at START for the full 3 seconds.');
   return true;
 }
 const keyEl=$('keyControl');
@@ -1248,7 +1285,7 @@ controls.forEach(el=>{
       // Starter is press-and-hold: the pointer/keyboard hold handlers own it.
       // A plain click only nudges the student to hold; clicks that just ended
       // a hold stay silent so they don't overwrite the hold feedback.
-      if(Date.now()-(starterHoldLastEnd||0)>=1500)toast('Press and hold the key at START for 4 seconds to crank the engine.');
+      if(Date.now()-(starterHoldLastEnd||0)>=1500)toast('Press and hold the key at START for 3 seconds to crank the engine.');
       return;
     }else if(branchStep(items[idx])&&(k==='mixture'||k==='throttle')){
       const answer=String(items[idx].answer).toLowerCase();
