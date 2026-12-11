@@ -193,8 +193,9 @@ aircraft-specific approved documentation before operational use.</p>
           after engine start, brings the radios fully on with their fan and squelch,
           and the Santa Monica ATIS starts repeating on the radio, dipping under the
           narration while a checklist line is spoken.
-          The fuel pump whirrs while it is on, and switching the master off lets the
-          gyros spin back down and the panel go dark.</li>
+          The fuel pump whirrs while it is on. Once the engine catches and the
+          prop is turning, the gyro whine and battery hum fade away under the
+          engine sound.</li>
     </ul>
     <h3>In a VR headset</h3>
     <ul>
@@ -1005,8 +1006,10 @@ function crankSoundUpdate(t,rpm,sputter){
    Synthesised with WebAudio, like the engine and starter: every control
    sounds like itself. The master switch is the big one — a rocker click
    and relay clunk, then the gyros spool up with a rising whine over a
-   faint battery hum, settling to a quiet whirr that stays while the
-   master is on. Master off lets the gyros spin back down. The fuel pump
+   faint battery hum, settling to a quiet buzzing whirr. Once the engine
+   catches and the prop is turning, that master buzz fades out under the
+   engine and does not come back. Master off before engine start lets
+   the gyros spin back down. The fuel pump
    whirrs while it runs, the avionics bring a fan and a squelch burst,
    toggles click, the fuel selector clunks into its detent, the parking
    brake ratchets, flaps run on their motor, and the emergency roll has
@@ -1065,6 +1068,10 @@ function stopAllSfx(){
   Object.keys(cont).forEach(function(k){killCont(k,0.05);});
   atisStop();
 }
+/* the prop is turning: fade the master buzz (gyro whine, battery hum
+   and panel fan) out under the engine. The master stays on — panel
+   lit, radios live — it just stops buzzing. */
+function stopMasterBuzz(){ killCont('master',0.35); }
 /* master switch: gyros spooling up over the battery hum, and back down */
 function masterSound(on,alreadyRunning){
   if(on){
@@ -1314,8 +1321,9 @@ function wrongSound(){
 }
 function restoreContinuous(){
   /* after the Sound toggle comes back on, rebuild whatever should be
-     humming: gyros at full speed, pump, avionics fan, rolling noise */
-  if(S.masterOn&&!cont.master)masterSound(true,true);
+     humming: gyros at full speed, pump, avionics fan, rolling noise.
+     Once the engine is running the master buzz stays gone. */
+  if(S.masterOn&&!S.engineOn&&!cont.master)masterSound(true,true);
   if(S.fuelPumpOn&&!cont.pump)fuelPumpSound(true,true);
   if(S.avionicsOn&&!cont.avionics)avionicsSound(true,true);
   if(S.atisOn)atisStart(300);
@@ -1496,8 +1504,9 @@ function startEmergency(){
   S.steps=EMERG.slice(); S.idx=0; S.stage='roll'; S.done={}; S.wrong=0;
   S.speed=0; S.rpm=900; S.braking=false; S.rollT=0;
   S.engineOn=true; S.throttle=1; S.throttleTarget=1; S.keyTarget=0;
-  /* lined up with the engine running: master on, gyros already at speed.
-     On tower frequency for the roll, so no ATIS repeating here. */
+  /* lined up with the engine running and the prop turning: master on,
+     but no master buzz — that stopped once the prop came on. On tower
+     frequency for the roll, so no ATIS repeating here. */
   S.masterOn=true; S.avionicsOn=true; S.fuelPumpOn=false; S.atisOn=false;
   S.masterOnAt=-10; S.avionicsOnAt=-10;
   resetDots(); setFeedback('',''); emergSpoke=false;
@@ -1519,7 +1528,7 @@ function startEmergency(){
     }
   },17000);
   engineSound(true,900);
-  stopAllSfx(); masterSound(true,true); rollingSound(true);
+  stopAllSfx(); rollingSound(true);
   render();
 }
 function advance(){
@@ -1567,6 +1576,7 @@ function completeStep(controlId){
     /* reached by holding START until it caught, or by the Next fallback */
     S.engineOn=true; S.rpm=900; S.keyTarget=0;
     crankSound(false); engineSound(true,900); updateHoldBar(0,false);
+    stopMasterBuzz(); /* prop turning: the master buzzing stops */
   }
   if(S.module==='emergency'){
     var lines=['Throttle moved to idle. Continue to wheel brakes.',
